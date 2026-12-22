@@ -124,6 +124,19 @@ test("Cadastro impede operação sem banco", async () => {
   );
 });
 
+test("Cadastro traduz falha criptografica em indisponibilidade sem gravar no banco", async (t) => {
+  const db = {
+    batch() { assert.fail("Nao deve gravar credenciais quando o hash falha."); }
+  };
+  t.mock.method(crypto.subtle, "deriveBits", async () => {
+    throw new Error("detalhe privado da falha criptografica");
+  });
+  const result = await registerUser(db, {
+    name: "Usuario Teste", email: "pessoa@example.com", password: "SenhaSegura2026!"
+  });
+  assert.deepEqual(result, { status: 503, error: "Cadastro temporariamente indisponível." });
+});
+
 test("Cadastro rejeita emails sem dominio ou com arrobas repetidas", async () => {
   const banco = criarBancoSimulado();
   for (const email of [

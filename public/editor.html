@@ -4,13 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Editor de Sites — Thiago IA</title>
+  <meta name="theme-color" content="#09090f">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="editor.css">
   <script defer src="js/editor.js"></script>
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/">✦ Thiago<span>IA</span></a>
-    <span class="project-name">Editor visual <small>· Projetos locais ou na nuvem, sem publicação</small></span>
+    <a class="brand" href="/" aria-label="Thiago IA, início"><span class="brand-mark" aria-hidden="true">✦</span><span>Thiago<span class="brand-accent">IA</span></span></a>
+    <span class="project-name">Seu espaço de edição <small>Personalize. Salve. Leve com você.</small></span>
     <div class="actions">
       <a class="projects-link" href="projetos.html">Meus projetos</a>
       <button id="save" type="button">Salvar neste navegador</button>
@@ -19,7 +22,7 @@
   </header>
   <main class="workspace v2-workspace">
     <aside class="visual-panel" aria-label="Ferramentas visuais">
-      <div class="panel-title"><strong>Personalizar</strong><span>V2</span></div>
+      <div class="panel-title"><strong>Personalizar</strong><span>Editor visual</span></div>
       <div class="visual-content">
         <label for="element-choice">Texto do site</label>
         <select id="element-choice" aria-label="Selecione um texto para editar"></select>
@@ -32,10 +35,10 @@
         <label for="color-background">Fundo da página</label>
         <input type="color" id="color-background" value="#ffffff">
         <button id="apply-colors" type="button">Aplicar cores</button>
-        <p class="visual-note">As cores criam regras CSS adicionais. Alguns estilos existentes da página podem ter prioridade.</p>
+        <p class="visual-note">Experimente uma nova identidade. Alguns elementos podem manter as cores definidas no HTML original.</p>
         <hr>
         <button id="mode-code" type="button" aria-pressed="false">Mostrar/ocultar HTML</button>
-        <p class="visual-note">A prévia continua isolada: scripts gerados pela IA não são executados.</p>
+        <p class="visual-note">Sua prévia é isolada para explorar o projeto com segurança.</p>
       </div>
     </aside>
     <section class="editor-panel" aria-label="Código HTML do projeto">

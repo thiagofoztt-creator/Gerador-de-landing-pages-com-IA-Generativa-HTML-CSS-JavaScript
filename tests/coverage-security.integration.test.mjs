@@ -67,10 +67,12 @@ describe("Cobertura das validacoes de seguranca com efeitos externos isolados", 
 
   it("rate limit diferencia bloqueio, sucesso e erro interno", async () => {
     const limiter = { limit: vi.fn().mockResolvedValueOnce({ success: false })
-      .mockResolvedValueOnce({ success: true }).mockRejectedValueOnce(new Error("falha simulada")) };
+      .mockResolvedValueOnce({ success: true }).mockResolvedValueOnce({ success: true })
+      .mockRejectedValueOnce(new Error("falha simulada")) };
     const env = { AUTH_RATE_LIMIT: limiter };
     expect((await checkAuthRateLimit(REQ(), env, "register")).status).toBe(429);
     expect((await checkAuthRateLimit(REQ(), env, "forgot-password")).allowed).toBe(true);
+    expect((await checkAuthRateLimit(REQ(), env, "admin")).allowed).toBe(true);
     expect((await checkAuthRateLimit(REQ(), env, "login")).status).toBe(503);
     expect(limiter.limit).toHaveBeenCalledWith({ key: "auth:forgot-password:192.0.2.1" });
   });

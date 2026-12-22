@@ -6,19 +6,23 @@ import { PLANOS } from "../worker/billing/plans.js";
 const pricing = readFileSync(new URL("../public/planos/index.html", import.meta.url), "utf8");
 const homepage = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 
-test("mostra os tres planos nas mesmas faixas do catalogo", () => {
+test("reserva campos para renderizar os tres planos a partir do catalogo do servidor", () => {
   for (const plan of PLANOS) {
-    const pretty = (plan.monthlyPriceCents / 100).toFixed(2).replace(".", ",");
-    assert.match(pricing, new RegExp(plan.name, "i"));
-    assert.ok(pricing.includes(pretty), "Preco ausente para " + plan.id);
-    assert.ok(pricing.includes("<strong>" + plan.monthlyCredits + "</strong>"), "Creditos ausentes: " + plan.id);
+    const pretty = (plan.priceCents / 100).toFixed(2).replace(".", ",");
+    assert.match(pricing, new RegExp(`id="plano-${plan.id}"`));
+    assert.match(pricing, new RegExp(`id="plan-${plan.id}-price"`));
+    assert.match(pricing, new RegExp(`id="plan-${plan.id}-credits"`));
+    assert.doesNotMatch(pricing, new RegExp(pretty.replace(",", "\\,")));
   }
 });
 
-test("informa que pagamentos e assinaturas estao indisponiveis", () => {
-  assert.match(pricing, /Assinaturas ainda não disponíveis/);
-  assert.equal((pricing.match(/Contratação ainda não disponível/g) ?? []).length, 3);
-  assert.doesNotMatch(pricing, /<form[\s>]|checkout|pagar agora|<script/i);
+test("explica compra unica, prazo de creditos e checkout protegido", () => {
+  assert.match(pricing, /compra única/i);
+  assert.match(pricing, /30 dias/i);
+  assert.match(pricing, /data-plan-id="inicial"/);
+  assert.match(pricing, /data-plan-id="profissional"/);
+  assert.match(pricing, /data-plan-id="agencia"/);
+  assert.match(pricing, /<script src="\/js\/plans\.js"><\/script>/);
 });
 
 test("site principal aponta para planos e nenhum link possui rastreamento chatgpt", () => {

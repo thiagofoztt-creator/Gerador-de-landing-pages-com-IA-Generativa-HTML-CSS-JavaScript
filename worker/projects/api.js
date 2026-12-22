@@ -1,4 +1,5 @@
 import { getSession, readSessionCookie } from "../auth/session.js";
+import { isJsonContentType } from "../http/json-body.js";
 
 const MAX_BODY_BYTES = 262144;
 const MAX_HTML_CHARS = 200000;
@@ -17,7 +18,7 @@ function json(data, status = 200) {
 
 // Leitura incremental evita carregar corpos arbitrariamente grandes na memoria.
 async function readPayload(request) {
-  if (!/\bapplication\/json\b/i.test(request.headers.get("content-type") || "")) {
+  if (!isJsonContentType(request)) {
     return { error: json({ erro: "JSON obrigatório." }, 415) };
   }
   const length = request.headers.get("content-length");
@@ -105,7 +106,13 @@ export async function handleProjects(request, env) {
     if (!token) return json({ erro: "Sessão não autenticada." }, 401);
     const session = await getSession(env.DB, token);
     if (!session) return json({ erro: "Sessão inválida ou expirada." }, 401);
-    const userId = session.user_id;
+    const user = await env.DB.prepare(`
+      SELECT id, account_status FROM users WHERE id = ? LIMIT 1
+    `).bind(session.user_id).first();
+    if (!user || user.account_status === "blocked") {
+      return json({ erro: "Conta bloqueada ou indisponível." }, 403);
+    }
+    const userId = user.id;
 
     if (isCollection && method === "GET") {
       const rawCursor = url.searchParams.get("cursor");

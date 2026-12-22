@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09090f">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/admin/admin.css">
+  <title>Administração — Thiago IA</title>
+</head>
+<body>
+  <header class="site-header">
+    <nav class="nav container" aria-label="Navegação principal">
+      <a class="brand" href="/" aria-label="Thiago IA, página inicial"><span class="brand-mark" aria-hidden="true">✦</span><span>Thiago<span class="brand-accent">IA</span></span></a>
+      <div class="nav-links"><a href="/">Site</a><a href="/conta.html">Minha Conta</a><button id="admin-logout" class="button button-secondary" type="button" hidden>Sair</button></div>
+    </nav>
+  </header>
+  <main class="admin-shell">
+    <header class="admin-heading">
+      <div><p class="kicker">OPERAÇÃO INTERNA</p><h1>Painel administrativo</h1><p id="admin-identity" class="admin-muted">Validando sessão e permissões…</p></div>
+    </header>
+    <p id="admin-status" class="admin-status" role="status" aria-live="polite"></p>
+    <section id="admin-denied" class="admin-card" hidden>
+      <h2>Acesso administrativo necessário</h2>
+      <p>Entre com uma conta autorizada ou solicite ao responsável a concessão de um perfil administrativo.</p>
+      <a class="button button-primary" href="/conta.html">Ir para Minha Conta</a>
+    </section>
+    <div id="admin-app" class="admin-layout" hidden>
+      <nav class="admin-nav" aria-label="Seções administrativas">
+        <button data-view="dashboard" data-permission="dashboard:read" type="button">Indicadores</button>
+        <button data-view="users" data-permission="users:read" type="button">Usuários</button>
+        <button data-view="roles" data-permission="admin:manage" type="button">Papéis</button>
+        <button data-view="plans" data-permission="plans:manage" type="button">Planos</button>
+        <button data-view="orders" data-permission="billing:read" type="button">Pedidos e pagamentos</button>
+        <button data-view="credits" data-permission="credits:read" type="button">Créditos</button>
+        <button data-view="reviews" data-permission="billing:read" type="button">Estornos e contestações</button>
+        <button data-view="webhooks" data-permission="webhooks:read" type="button">Webhooks</button>
+        <button data-view="usage" data-permission="usage:read" type="button">Consumo da IA</button>
+        <button data-view="audit" data-permission="audit:read" type="button">Auditoria</button>
+      </nav>
+      <div class="admin-content">
+        <section id="view-dashboard" class="admin-view" aria-labelledby="dashboard-title">
+          <div class="admin-section-heading"><div><p class="kicker">VISÃO GERAL</p><h2 id="dashboard-title">Indicadores comerciais</h2></div><div class="admin-inline"><label>De <input id="dashboard-from" type="date"></label><label>Até <input id="dashboard-to" type="date"></label><button id="dashboard-refresh" class="button button-secondary" type="button">Atualizar</button></div></div>
+          <div id="dashboard-cards" class="admin-metrics"></div>
+          <p class="admin-muted">Receita líquida contabiliza pedidos aprovados menos estornos registrados. Os valores não incluem tarifas externas.</p>
+          <button id="reconcile-button" class="button button-secondary" data-permission="billing:reconcile" type="button">Executar reconciliação</button>
+        </section>
+
+        <section id="view-users" class="admin-view" aria-labelledby="users-title" hidden>
+          <div class="admin-section-heading"><div><p class="kicker">CONTAS</p><h2 id="users-title">Usuários</h2></div><div class="admin-inline"><form id="users-search" class="admin-inline"><label class="sr-only" for="users-query">Pesquisar usuário</label><input id="users-query" type="search" maxlength="120" placeholder="E-mail, nome ou ID"><button class="button button-secondary" type="submit">Pesquisar</button></form><button class="button button-secondary" data-export="users" type="button">Exportar CSV</button></div></div>
+          <div class="admin-table-wrap"><table><thead><tr><th>E-mail</th><th>Nome</th><th>Status</th><th>Cadastrado</th><th>Ações</th></tr></thead><tbody id="users-rows"></tbody></table></div>
+          <section id="user-detail" class="admin-card" hidden><h3>Detalhes da conta</h3><div id="user-detail-body"></div></section>
+          <p class="admin-muted">Novas contas continuam usando o fluxo de cadastro existente. O painel não manipula nem define senhas de clientes.</p>
+        </section>
+
+        <section id="view-roles" class="admin-view" aria-labelledby="roles-title" hidden>
+          <div class="admin-section-heading"><div><p class="kicker">ACESSO RESTRITO</p><h2 id="roles-title">Papéis administrativos</h2></div></div>
+          <p class="admin-muted">Somente administradores autorizados podem alterar papéis. Novas contas devem ser criadas pelo cadastro existente. Não é possível alterar o próprio papel nem remover o último administrador ativo.</p>
+          <form id="role-form" class="admin-card admin-form">
+            <h3>Atribuir ou alterar papel</h3>
+            <label>ID do usuário existente<input id="role-user-id" required maxlength="36" autocomplete="off"></label>
+            <label>Papel<select id="role-value" required><option value="admin">Administrador</option><option value="billing">Comercial</option><option value="support">Suporte</option><option value="analyst">Analista</option></select></label>
+            <button class="button button-primary" type="submit">Salvar papel</button>
+          </form>
+          <div class="admin-table-wrap"><table><thead><tr><th>Usuário</th><th>Status</th><th>Papel</th><th>Concedido em</th><th>Ação</th></tr></thead><tbody id="roles-rows"></tbody></table></div>
+        </section>
+
+        <section id="view-plans" class="admin-view" aria-labelledby="plans-title" hidden>
+          <div class="admin-section-heading"><div><p class="kicker">CATÁLOGO BACKEND</p><h2 id="plans-title">Planos comerciais</h2></div></div>
+          <div id="plans-list" class="admin-plan-list"></div>
+          <p class="admin-muted">Alterações afetam compras futuras. Pedidos existentes mantêm os valores registrados na criação.</p>
+        </section>
+
+        <section id="view-orders" class="admin-view" aria-labelledby="orders-title" hidden>
+          <div class="admin-section-heading"><div><p class="kicker">COMERCIAL</p><h2 id="orders-title">Pedidos e pagamentos</h2></div><div class="admin-inline"><button id="orders-mode" class="button button-secondary" type="button">Ver pagamentos</button><button class="button button-secondary" data-export="orders" type="button">Exportar CSV</button></div></div>
+          <form id="orders-search" class="admin-filters">
+            <label>Usuário, pedido ou pagamento<input id="orders-query" type="search" maxlength="120"></label>
+            <label>Status<select id="orders-status"><option value="">Todos</option><option>pending</option><option>in_process</option><option>authorized</option><option>approved</option><option>rejected</option><option>cancelled</option><option>refunded</option><option>charged_back</option><option>in_mediation</option></select></label>
+            <label>De<input id="orders-from" type="date"></label><label>Até<input id="orders-to" type="date"></label>
+            <button class="button button-secondary" type="submit">Filtrar</button>
+          </form>
+          <div class="admin-table-wrap"><table><thead><tr><th>Pedido</th><th>Usuário</th><th>Plano</th><th>Valor</th><th>Status</th><th>Pagamento</th><th>Data</th><th>Créditos</th></tr></thead><tbody id="orders-rows"></tbody></table></div>
+        </section>
+
+        <section id="view-credits" class="admin-view" aria-labelledby="credits-title" hidden>
+          <div class="admin-section-heading"><div><p class="kicker">SALDOS E MOVIMENTOS</p><h2 id="credits-title">Créditos</h2></div><button class="button button-secondary" data-export="credits" type="button">Exportar CSV</button></div>
+          <form id="credits-search" class="admin-inline"><label class="sr-only" for="credits-query">Pesquisar créditos</label><input id="credits-query" type="search" maxlength="120" placeholder="E-mail ou ID do usuário"><button class="button button-secondary" type="submit">Pesquisar</button></form>
+          <div class="admin-table-wrap"><table><thead><tr><th>Usuário</th><th>Disponíveis</th><th>Utilizados</th><th>Expirados</th><th>Revogados</th></tr></thead><tbody id="credits-rows"></tbody></table></div>
+          <form id="credit-adjust-form" class="admin-card admin-form" data-permission="credits:adjust">
+            <h3>Ajuste administrativo</h3><p class="admin-muted">Adição expira em 30 dias. Retiradas são limitadas aos créditos disponíveis e não utilizados.</p>
+            <label>ID do usuário<input id="adjust-user-id" required maxlength="36" autocomplete="off"></label>
+            <label>Quantidade (+ adiciona, − retira)<input id="adjust-delta" type="number" min="-1000" max="1000" step="1" required></label>
+            <label>Justificativa<textarea id="adjust-reason" minlength="10" maxlength="500" required></textarea></label>
+            <button class="button button-primary" type="submit">Registrar ajuste</button>
+          </form>
+        </section>
+
+        <section id="view-reviews" class="admin-view" aria-labelledby="reviews-title" hidden>
+          <div class="admin-section-heading"><div><p class="kicker">ANÁLISE MANUAL</p><h2 id="reviews-title">Estornos e contestações</h2></div></div>
+          <p class="admin-muted">Esta tela registra a resolução administrativa. Não envia reembolsos ao Mercado Pago nem inicia cobranças.</p>
+          <div class="admin-table-wrap"><table><thead><tr><th>Caso</th><th>Pedido</th><th>Usuário</th><th>Tipo</th><th>Status</th><th>Créditos afetados</th><th>Data</th><th>Ação</th></tr></thead><tbody id="reviews-rows"></tbody></table></div>
+        </section>
+
+        <section id="view-webhooks" class="admin-view" aria-labelledby="webhooks-title" hidden>
+          <div class="admin-section-heading"><div><p class="kicker">ENTREGAS DO PROVEDOR</p><h2 id="webhooks-title">Monitoramento de webhooks</h2></div></div>
+          <p id="webhook-failure-count" class="admin-muted"></p>
+          <div class="admin-table-wrap"><table><thead><tr><th>Recebido</th><th>Tópico</th><th>Resultado</th><th>HTTP</th><th>Fingerprint da solicitação</th></tr></thead><tbody id="webhooks-rows"></tbody></table></div>
+        </section>
+
+        <section id="view-usage" class="admin-view" aria-labelledby="usage-title" hidden>
+          <div class="admin-section-heading"><div><p class="kicker">OPERAÇÃO DE IA</p><h2 id="usage-title">Consumo Gemini</h2></div><button id="usage-refresh" class="button button-secondary" type="button">Atualizar</button></div>
+          <div id="usage-summary" class="admin-metrics"></div>
+          <p id="usage-cost-note" class="admin-muted">Estimativas dependem de taxas configuradas pelo responsável e não representam fatura oficial.</p>
+          <div class="admin-table-wrap"><table><thead><tr><th>Modelo</th><th>Chamadas</th><th>Tokens de entrada</th><th>Tokens de saída</th><th>Custo estimado (USD)</th></tr></thead><tbody id="usage-rows"></tbody></table></div>
+        </section>
+
+        <section id="view-audit" class="admin-view" aria-labelledby="audit-title" hidden>
+          <div class="admin-section-heading"><div><p class="kicker">TRILHA APPEND-ONLY</p><h2 id="audit-title">Ações administrativas</h2></div><button class="button button-secondary" data-export="audit" type="button">Exportar CSV</button></div>
+          <div class="admin-table-wrap"><table><thead><tr><th>Data</th><th>Ator</th><th>Ação</th><th>Alvo</th><th>Detalhes</th></tr></thead><tbody id="audit-rows"></tbody></table></div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <script src="/admin/admin.js" defer></script>
+</body>
+</html>

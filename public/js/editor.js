@@ -26,12 +26,28 @@
   let cloudProject = null;
   let cloudApi = null;
   let cloudSaving = false;
+  let localProjectId = projectId;
 
   function readProjects() {
     const raw = localStorage.getItem(PROJECTS_KEY);
     const result = raw ? JSON.parse(raw) : [];
-    if (!Array.isArray(result)) throw new Error('Lista de projetos inválida.');
+    if (!Array.isArray(result) || result.some(item => !item ||
+        typeof item.id !== 'string' || !item.id || typeof item.html !== 'string')) {
+      throw new Error('Lista de projetos inválida. Os dados existentes foram preservados.');
+    }
     return result;
+  }
+
+  function newProjectId() {
+    if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+    if (!globalThis.crypto?.getRandomValues) {
+      throw new Error('Este navegador não oferece geração segura de identificadores.');
+    }
+    const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
   }
 
   function parse() {
@@ -123,7 +139,7 @@
       try { initial = localStorage.getItem(LEGACY_KEY) || ''; }
       catch (error) { console.warn('Não foi possível recuperar o rascunho:', error); }
     }
-    openingMessage = 'Rascunho local. Use Meus Projetos para salvar projetos independentes.';
+    openingMessage = 'Novo projeto. Salve para encontrá-lo em Meus Projetos.';
   }
 
   code.value = initial;
@@ -235,16 +251,22 @@
       if (!cloudProject || !cloudApi) return;
       cloudSaving = true;
       saveButton.disabled = true;
+      const submittedHtml = code.value;
       try {
         const result = await cloudApi.updateCloudProject(
-          cloudProject.id, cloudProject.name, code.value, cloudProject.revision
+          cloudProject.id, cloudProject.name, submittedHtml, cloudProject.revision
         );
         if (!result.project || !Number.isSafeInteger(result.project.revision)) {
           throw new Error('O servidor não confirmou o salvamento.');
         }
         cloudProject = result.project;
-        saveButton.textContent = '✓ Salvo na nuvem';
-        status.textContent = 'Salvo na nuvem. Nenhum projeto local foi alterado.';
+        if (code.value === submittedHtml) {
+          saveButton.textContent = '✓ Salvo na nuvem';
+          status.textContent = 'Salvo na nuvem. Nenhum projeto local foi alterado.';
+        } else {
+          notifyChanges();
+          status.textContent = 'Versão enviada salva na nuvem. Há alterações neste editor que ainda precisam ser salvas.';
+        }
       } catch (error) {
         saveButton.textContent = 'Salvar na nuvem';
         status.textContent = 'Não foi possível salvar: ' + error.message +
@@ -256,24 +278,30 @@
       return;
     }
     try {
-      if (projectId !== null) {
-        const projects = readProjects();
-        const index = projects.findIndex(item => item && item.id === projectId);
+      const projects = readProjects();
+      const now = new Date().toISOString();
+      if (localProjectId !== null) {
+        const index = projects.findIndex(item => item && item.id === localProjectId);
         if (index < 0) throw new Error('Projeto não encontrado. Nada foi sobrescrito.');
         projects[index] = {
           ...projects[index],
           html: code.value,
-          updatedAt: new Date().toISOString()
+          updatedAt: now
         };
         localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects));
       } else {
-        // Mantém compatibilidade com o rascunho legado, sem editar nenhum projeto salvo.
-        localStorage.setItem(LEGACY_KEY, code.value);
+        const id = newProjectId();
+        const name = (parse().title || 'Novo projeto').trim().slice(0, 80) || 'Novo projeto';
+        projects.push({ id, name, html: code.value, createdAt: now, updatedAt: now });
+        localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects));
+        localProjectId = id;
+        // O rascunho continua disponível para versões antigas, sem ser o único registro.
+        try { localStorage.setItem(LEGACY_KEY, code.value); }
+        catch (error) { console.warn('Não foi possível atualizar o rascunho legado:', error); }
+        window.history?.replaceState(null, '', '?project=' + encodeURIComponent(id));
       }
       saveButton.textContent = '✓ Salvo neste navegador';
-      status.textContent = projectId !== null
-        ? 'Alterações salvas somente neste projeto.'
-        : 'Rascunho salvo neste navegador. Para vários projetos, use Meus Projetos.';
+      status.textContent = 'Alterações salvas somente neste projeto. Abra-o em Meus Projetos.';
     } catch (error) {
       console.error('Erro ao salvar projeto:', error);
       saveButton.textContent = 'Erro ao salvar';

@@ -2,61 +2,98 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Transforme suas ideias em páginas profissionais com inteligência artificial.">
-  <meta name="theme-color" content="#0a0615">
-  <title>Thiago IA — Criador de Sites</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
-  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Transforme sua ideia em uma landing page com o Thiago IA. Gere com inteligência artificial, personalize no editor visual e baixe seu HTML.">
+  <meta name="theme-color" content="#09090f">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Thiago IA — Da sua ideia à sua próxima página">
+  <meta property="og:description" content="Um espaço para criar, personalizar e exportar landing pages com inteligência artificial.">
+  <meta property="og:url" content="https://gerador.solucoesdigitaisdev.com.br/">
+  <link rel="canonical" href="https://gerador.solucoesdigitaisdev.com.br/">
+  <title>Thiago IA — Crie páginas à altura das suas ideias</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <div class="ambient ambient-one" aria-hidden="true"></div>
-  <div class="ambient ambient-two" aria-hidden="true"></div>
+  <a class="skip-link" href="#criador">Ir para o criador de sites</a>
   <header class="site-header">
     <nav class="nav container" aria-label="Navegação principal">
-      <a class="brand" href="#inicio" aria-label="Thiago IA - Início"><span class="brand-mark" aria-hidden="true">✦</span><span>Thiago<span class="brand-accent">IA</span></span></a>
-      <div class="nav-links"><a href="#inicio">Início</a><a href="#recursos">Recursos</a><a href="#criador">Criar site</a><a href="/projetos.html">Meus projetos</a><a href="/planos/">Planos</a></div>
-      <a class="nav-action" href="#criador">Começar agora <span aria-hidden="true">↗</span></a>
+      <a class="brand" href="/" aria-label="Thiago IA, início"><span class="brand-mark" aria-hidden="true">✦</span><span>Thiago<span class="brand-accent">IA</span></span></a>
+      <div class="nav-links"><a href="#como-funciona">Como funciona</a><a href="/projetos.html">Meus projetos</a><a href="/planos/">Pacotes</a><a href="/conta.html">Conta</a></div>
+      <div class="nav-right"><a class="nav-action" href="#criador">Criar site <span aria-hidden="true">↗</span></a><button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Abrir menu"><span></span><span></span></button></div>
     </nav>
+    <nav class="mobile-menu container" id="mobile-menu" aria-label="Navegação em celular" hidden><a href="#como-funciona">Como funciona</a><a href="/projetos.html">Meus projetos</a><a href="/planos/">Pacotes</a><a href="/conta.html">Conta</a></nav>
   </header>
 
   <main id="inicio">
     <section class="hero container" aria-labelledby="hero-title">
-      <div class="eyebrow"><span class="eyebrow-icon" aria-hidden="true">✧</span> Seu próximo site começa com uma ideia</div>
-      <h1 id="hero-title">Seu site merece ser<br><span class="gradient-text">mais do que bonito.</span></h1>
-      <p class="hero-copy">Da ideia à primeira versão em instantes. Descreva seu negócio e deixe a inteligência artificial construir uma página moderna, responsiva e pronta para personalizar.</p>
-      <div class="hero-actions"><a class="button button-primary" href="#criador">✦ Criar meu site <span aria-hidden="true">↗</span></a><a class="button button-secondary" href="/planos/">Consultar planos</a></div>
-      <p class="hero-footnote">Comece com Gemini • GPT será disponibilizado futuramente</p>
-    </section>
-
-    <section class="workspace-shell container" id="criador" aria-labelledby="workspace-title">
-      <div class="workspace-topbar"><div class="workspace-dots" aria-hidden="true"><i></i><i></i><i></i></div><span class="workspace-title" id="workspace-title">Thiago IA / Meu espaço criativo</span><span class="workspace-status"><span class="status-dot"></span> Ambiente de criação</span></div>
-      <div class="workspace-layout">
-        <aside class="workspace-sidebar" aria-label="Navegação do espaço de criação"><div class="sidebar-symbol">✦</div><a class="sidebar-icon active" href="#criador" aria-label="Criar site" title="Criar site">✧</a><a class="sidebar-icon" href="#recursos" aria-label="Ver recursos" title="Recursos">▦</a><span class="sidebar-spacer"></span><a class="sidebar-icon" href="/projetos.html" title="Projetos salvos neste navegador" aria-label="Meus projetos locais">▤</a></aside>
-        <div class="workspace-main">
-          <div class="editor-heading"><div><p class="kicker">ESTÚDIO DE CRIAÇÃO</p><h2>Crie algo <span class="gradient-text">incrível.</span></h2><p>Conte o que você precisa. A IA prepara a sua página.</p></div><span class="version-pill">BETA 2.0</span></div>
-          <div class="card">
-            <div class="form-top"><span class="form-icon">✦</span><div><strong>Gerador com IA</strong><small>Transforme sua descrição em um site</small></div></div>
-            <label class="field-label" for="prompt">Descreva seu negócio ou projeto</label>
-            <div class="textarea-wrap"><textarea id="prompt" minlength="5" maxlength="500" placeholder="Ex.: Crie uma página profissional para minha empresa de tecnologia, com seção de serviços, benefícios, depoimentos e contato..."></textarea></div>
-            <div class="form-choices"><div><span class="choice-label">Modelo de inteligência artificial</span><div class="model-line"><span class="model-active"><span class="model-spark">✦</span> Gemini <span class="live-mark">Ativo</span></span><span class="model-disabled" title="O GPT ainda não foi integrado">GPT <span>Em breve</span></span></div></div><div class="character-hint">Até 500 caracteres</div></div>
-            <div class="turnstile-area"><div class="cf-turnstile" data-sitekey="0x4AAAAAAFp5IeD0PVhd6AOv" data-theme="dark"></div></div>
-            <button class="btn-gerar button button-primary" id="btnGerar" type="button">✦ Gerar minha página <span aria-hidden="true">↗</span></button>
-            <p class="status" id="status" role="status" aria-live="polite"></p>
-            <div class="divider"></div><p class="footer-note">✧ Geração por IA &nbsp;·&nbsp; Visualização segura &nbsp;·&nbsp; Design responsivo</p>
+      <div class="hero-content">
+        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Seu estúdio de criação com IA</p>
+        <h1 id="hero-title">Grandes ideias.<br>Uma nova <span class="gradient-text">presença.</span></h1>
+        <p class="hero-copy">Transforme o que você imagina em uma página para o seu negócio. Descreva sua ideia, personalize os detalhes e leve seu projeto adiante.</p>
+        <div class="hero-actions"><a class="button button-primary" href="#criador">Criar minha página <span aria-hidden="true">↗</span></a><a class="text-link" href="#como-funciona">Conheça o processo <span aria-hidden="true">→</span></a></div>
+        <ul class="hero-benefits" aria-label="Recursos disponíveis"><li><span aria-hidden="true">✓</span> Sem começar do zero</li><li><span aria-hidden="true">✓</span> Editor visual</li><li><span aria-hidden="true">✓</span> Seu HTML para baixar</li></ul>
+      </div>
+      <div class="hero-showcase" role="img" aria-label="Exemplo ilustrativo de uma página de arquitetura em tons de areia e verde, com o título Novas formas de habitar">
+        <div class="showcase-backdrop" aria-hidden="true"></div>
+        <div class="preview-window">
+          <div class="preview-toolbar"><div class="window-dots" aria-hidden="true"><i></i><i></i><i></i></div><span>seu-próximo-projeto.html</span><span class="preview-toolbar-icon" aria-hidden="true">↗</span></div>
+          <div class="site-mock">
+            <div class="mock-nav"><span class="mock-brand">forma<span>STUDIO</span></span><span>Arquitetura &amp; espaços</span><span class="mock-menu" aria-hidden="true">☰</span></div>
+            <div class="mock-content"><p class="mock-overline">ESPAÇOS PARA VIVER MELHOR</p><h2>Novas formas<br>de <em>habitar.</em></h2><p>Arquitetura que conecta pessoas,<br>ideias e possibilidades.</p><span class="mock-button">Explore o projeto <span aria-hidden="true">↗</span></span></div>
+            <div class="mock-architecture" aria-hidden="true"><div class="building-shadow"></div><div class="building-tower"><div class="building-windows"></div></div><div class="building-front"><div></div></div><div class="architecture-caption">FORMA STUDIO — CONCEITO RESIDENCIAL</div></div>
+            <div class="mock-bottom"><span>Design com intenção.</span><span>01 — 03 <span aria-hidden="true">↗</span></span></div>
           </div>
-          <div class="resultado" id="resultado" style="display:none;"><div class="resultado-heading"><p class="resultado-label">✦ Sua página gerada</p><span>Pré-visualização</span></div><iframe id="preview" title="Pré-visualização da página gerada" sandbox="" referrerpolicy="no-referrer"></iframe></div>
         </div>
-        <aside class="workspace-info" aria-label="Recursos do criador"><p class="kicker">RECURSOS</p><div class="info-card"><span>✧</span><strong>Criação inteligente</strong><small>Uma página personalizada a partir de sua ideia.</small></div><div class="info-card"><span>◫</span><strong>Pré-visualização</strong><small>Confira o resultado sem sair da plataforma.</small></div><div class="info-card"><span>♢</span><strong>Editor visual</strong><small>Após gerar, edite textos e cores antes de salvar.</small></div></aside>
+        <div class="showcase-note"><span class="note-icon" aria-hidden="true">✦</span><div><strong>Da ideia à primeira versão.</strong><span>Você dá a direção. A IA cria o ponto de partida.</span></div></div>
+        <p class="showcase-caption">Exemplo ilustrativo de layout. Cada geração é única.</p>
       </div>
     </section>
 
-    <section class="features container" id="recursos" aria-labelledby="features-title"><p class="kicker">O QUE VOCÊ PODE CRIAR</p><h2 id="features-title">Uma ideia. <span class="gradient-text">Muitas possibilidades.</span></h2><div class="feature-grid"><article class="feature"><span>✦</span><h3>Design com IA</h3><p>Descreva o que você precisa e receba uma página criada para o seu objetivo.</p></article><article class="feature"><span>▣</span><h3>Visual responsivo</h3><p>Layouts preparados para diferentes tamanhos de tela, de celulares a desktops.</p></article><article class="feature"><span>◈</span><h3>Projetos locais</h3><p>Salve e reabra seus projetos neste navegador. Sincronização por conta ainda não está disponível.</p></article></div></section>
+    <div class="capability-strip container" aria-label="Da criação à exportação"><span>UM FLUXO. SEU PROJETO INTEIRO.</span><div><span><span aria-hidden="true">✧</span> Criação com IA</span><i aria-hidden="true"></i><span><span aria-hidden="true">◫</span> Prévia responsiva</span><i aria-hidden="true"></i><span><span aria-hidden="true">↗</span> Exportação em HTML</span></div></div>
+
+    <section class="section container" id="como-funciona" aria-labelledby="process-title">
+      <div class="section-heading"><div><p class="kicker">DA IDEIA AO PROJETO</p><h2 id="process-title">Menos barreiras.<br>Mais espaço para criar.</h2></div><p>Um processo simples para tirar sua página do papel e continuar refinando cada detalhe.</p></div>
+      <div class="steps-grid">
+        <article class="step"><span class="step-number">01 <span aria-hidden="true">↗</span></span><h3>Conte o que você imagina</h3><p>Descreva seu negócio, seu público e o estilo que combina com a sua marca.</p></article>
+        <article class="step"><span class="step-number">02 <span aria-hidden="true">↗</span></span><h3>Encontre a sua versão</h3><p>Veja a página gerada e ajuste textos e cores no editor visual, no seu ritmo.</p></article>
+        <article class="step"><span class="step-number">03 <span aria-hidden="true">↗</span></span><h3>Leve seu projeto com você</h3><p>Baixe o HTML para guardar, compartilhar com seu desenvolvedor ou hospedar onde preferir.</p></article>
+      </div>
+    </section>
+
+    <section class="creator-section container" id="criador" aria-labelledby="creator-title">
+      <div class="section-heading creator-heading"><div><p class="kicker">O PRÓXIMO PASSO É SEU</p><h2 id="creator-title">O que vamos criar hoje?</h2></div><p>Comece com uma descrição. Acrescente sua personalidade.</p></div>
+      <div class="workspace-shell">
+        <div class="workspace-topbar"><span class="workspace-title"><span class="workspace-symbol" aria-hidden="true">✦</span> Estúdio de criação <span class="workspace-slash">/</span> <span>Novo projeto</span></span><span class="workspace-status"><span class="status-dot" aria-hidden="true"></span> Pronto para criar</span></div>
+        <div class="workspace-layout">
+          <div class="workspace-main">
+            <div class="editor-heading"><div><h3>Sua ideia começa aqui.</h3><p>Quanto mais contexto, mais a página se aproxima do que você precisa.</p></div><span class="provider-pill"><span aria-hidden="true">✦</span> Gemini</span></div>
+            <div class="prompt-label"><label class="field-label" for="prompt">Descreva seu site</label><span class="character-hint" id="prompt-length"><span id="prompt-count">0</span> / 500</span></div>
+            <div class="textarea-wrap"><textarea id="prompt" minlength="5" maxlength="500" aria-describedby="prompt-help prompt-length" placeholder="Ex.: Uma página para uma construtora em Curitiba. Visual elegante, tons de areia e grafite, destaque para reformas residenciais e um botão para solicitar orçamento."></textarea></div>
+            <p class="field-help" id="prompt-help">Inclua o segmento, o estilo visual e a principal ação que você deseja destacar.</p>
+            <div class="prompt-suggestions"><span>Precisa de um ponto de partida?</span><div><button type="button" data-prompt="Uma landing page elegante para uma construtora. Use grafite e tons de areia, destaque reformas e construções residenciais e inclua uma chamada para solicitar orçamento.">Construção civil <span aria-hidden="true">↗</span></button><button type="button" data-prompt="Crie uma página para uma consultoria de negócios. Estilo sóbrio e moderno, azul-escuro e branco, com apresentação dos serviços e chamada para agendar uma conversa.">Consultoria <span aria-hidden="true">↗</span></button><button type="button" data-prompt="Uma landing page acolhedora para uma cafeteria de cafés especiais. Use tons quentes e tipografia elegante, apresente o cardápio e inclua uma chamada para conhecer o espaço.">Cafeteria <span aria-hidden="true">↗</span></button></div></div>
+            <div class="generation-footer"><div class="turnstile-area"><div class="cf-turnstile" data-sitekey="0x4AAAAAAFp5IeD0PVhd6AOv" data-theme="dark" data-size="flexible"></div></div><button class="button button-primary btn-gerar" id="btnGerar" type="button"><span class="button-icon" aria-hidden="true">✦</span><span id="generate-label">Gerar minha página</span><span class="button-arrow" aria-hidden="true">↗</span></button></div>
+            <p class="status" id="status" role="status" aria-live="polite"></p>
+            <p class="footer-note"><span aria-hidden="true">◇</span> A geração pode levar alguns instantes. Disponibilidade sujeita à cota diária.</p>
+          </div>
+          <aside class="workspace-info" aria-labelledby="tips-title"><span class="aside-icon" aria-hidden="true">✧</span><p class="kicker">UM BOM COMEÇO</p><h3 id="tips-title">A sua visão faz<br>a diferença.</h3><p>Alguns detalhes ajudam a criar uma página com mais identidade.</p><ol class="brief-tips"><li><span>01</span><div><strong>Para quem é?</strong><p>Conte sobre o negócio e o público que deseja alcançar.</p></div></li><li><span>02</span><div><strong>Qual é a atmosfera?</strong><p>Minimalista, acolhedora, sofisticada. Dê uma direção visual.</p></div></li><li><span>03</span><div><strong>Qual é o próximo passo?</strong><p>Solicitar orçamento, conhecer um serviço ou entrar em contato.</p></div></li></ol><div class="aside-note"><span aria-hidden="true">↗</span><p>A primeira versão é um começo. Você pode continuar no editor.</p></div></aside>
+        </div>
+      </div>
+      <div class="resultado" id="resultado" style="display:none;"><div class="resultado-heading"><div><span class="result-overline">PRIMEIRA VERSÃO</span><h3>Sua ideia ganhou forma.</h3></div><div class="result-actions" id="result-actions"><button class="button button-secondary" id="download-site" type="button">Baixar HTML <span aria-hidden="true">↓</span></button></div></div><iframe id="preview" title="Pré-visualização da página gerada" sandbox="" referrerpolicy="no-referrer"></iframe><p class="preview-note">Prévia isolada para você explorar com segurança. Abra o editor para personalizar sua página.</p></div>
+    </section>
+
+    <section class="section container" id="recursos" aria-labelledby="features-title">
+      <div class="section-heading"><div><p class="kicker">VOCÊ NO CONTROLE</p><h2 id="features-title">Crie com apoio.<br>Continue com liberdade.</h2></div><p>Ferramentas para explorar uma ideia e transformá-la em um projeto que é seu.</p></div>
+      <div class="feature-grid"><article class="feature feature-wide"><span class="feature-icon" aria-hidden="true">◫</span><h3>Do seu jeito, em cada detalhe.</h3><p>Troque textos, experimente cores e confira a versão para desktop, tablet e celular no editor visual.</p><a class="text-link" href="/editor.html">Conhecer o editor <span aria-hidden="true">↗</span></a><div class="color-sample" aria-hidden="true"><span></span><span></span><span></span><span></span><div>Uma ideia. Várias possibilidades.</div></div></article><article class="feature"><span class="feature-icon" aria-hidden="true">↗</span><h3>Seu projeto vai com você.</h3><p>Exporte o HTML com os estilos da página. Guarde uma cópia e escolha o próximo destino do seu site.</p><span class="file-preview" aria-hidden="true"><span>&lt;/&gt;</span> meu-projeto.html <span>↓</span></span></article><article class="feature"><span class="feature-icon" aria-hidden="true">▤</span><h3>Um lugar para suas ideias.</h3><p>Salve e reabra projetos neste navegador. Para manter uma cópia fora dele, baixe o HTML.</p><a class="text-link" href="/projetos.html">Ver meus projetos <span aria-hidden="true">↗</span></a></article></div>
+    </section>
+
+    <section class="faq-section container" aria-labelledby="faq-title"><div><p class="kicker">ANTES DE COMEÇAR</p><h2 id="faq-title">Algumas respostas.<br>Novas possibilidades.</h2><p>O essencial para criar com tranquilidade.</p></div><div class="faq-list"><details><summary>Preciso saber programar?<span aria-hidden="true">+</span></summary><p>Você pode gerar uma página descrevendo sua ideia e ajustar textos e cores no editor visual. O código HTML também fica disponível para quem quiser personalizar mais.</p></details><details><summary>O site gerado já fica publicado?<span aria-hidden="true">+</span></summary><p>A geração cria uma página para visualizar, editar e baixar. Para disponibilizar o site criado na internet, você precisa hospedá-lo em um serviço de sua escolha.</p></details><details><summary>Onde ficam meus projetos?<span aria-hidden="true">+</span></summary><p>Os projetos salvos pelo editor ficam neste navegador. Baixe o HTML para manter um backup, pois limpar os dados do navegador pode remover os projetos locais.</p></details><details><summary>Como compro créditos?<span aria-hidden="true">+</span></summary><p>Os pacotes são compras únicas, com pagamento por Pix ou cartão no checkout seguro do Mercado Pago. Os créditos são vinculados à sua conta após a confirmação e expiram em 30 dias. Confira a disponibilidade na <a href="/planos/">página de pacotes</a>.</p></details></div></section>
+
+    <section class="closing-cta container"><div><p class="kicker">DAQUI PARA FRENTE</p><h2>Sua próxima página<br>começa com uma ideia.</h2></div><a class="button button-primary" href="#criador">Vamos criar <span aria-hidden="true">↗</span></a></section>
   </main>
-  <footer class="site-footer container"><span>✦ Thiago IA</span><span>Plataforma de criação de sites com inteligência artificial</span></footer>
-  <script src="js/script.js"></script>
+  <footer class="site-footer container"><a class="brand" href="/" aria-label="Thiago IA, início"><span class="brand-mark" aria-hidden="true">✦</span><span>Thiago<span class="brand-accent">IA</span></span></a><span>Um espaço para dar forma às suas ideias.</span><nav aria-label="Links do rodapé"><a href="/projetos.html">Projetos</a><a href="/planos/">Planos</a><a href="#criador">Criar site ↗</a></nav></footer>
+  <script src="/js/turnstile.js"></script>
+  <script src="/js/script.js"></script>
 </body>
 </html>

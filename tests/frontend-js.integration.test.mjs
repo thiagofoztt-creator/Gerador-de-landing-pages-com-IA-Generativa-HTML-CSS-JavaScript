@@ -11,7 +11,17 @@ class FakeElement {
     this.value = "";
     this.textContent = "";
     this.srcdoc = "";
-    this.classList = { toggle: vi.fn(() => true) };
+    const classes = new Set();
+    this.classList = {
+      toggle: vi.fn(name => {
+        if (classes.has(name)) {
+          classes.delete(name);
+          return false;
+        }
+        classes.add(name);
+        return true;
+      })
+    };
   }
   addEventListener(event, handler) {
     (this.listeners[event] ??= []).push(handler);
@@ -48,6 +58,7 @@ function setup(ids, opts = {}) {
   devices[1].dataset.device = "mobile";
   const panel = new FakeElement();
   const workspace = new FakeElement();
+  const history = { replaceState: vi.fn() };
   const document = {
     body,
     getElementById: id => nodes.get(id) ?? null,
@@ -61,7 +72,7 @@ function setup(ids, opts = {}) {
   const session = store(opts.session);
   const location = { search: opts.search ?? "", assign: vi.fn() };
   vi.stubGlobal("document", document);
-  vi.stubGlobal("window", { location, turnstile: opts.turnstile });
+  vi.stubGlobal("window", { location, history, turnstile: opts.turnstile });
   vi.stubGlobal("localStorage", local);
   vi.stubGlobal("sessionStorage", session);
   vi.stubGlobal("prompt", vi.fn());
@@ -97,7 +108,7 @@ function setup(ids, opts = {}) {
     }
   }
   vi.stubGlobal("DOMParser", FakeDOMParser);
-  return { nodes, document, local, session, location, devices, panel, workspace };
+  return { nodes, document, local, session, location, history, devices, panel, workspace };
 }
 
 afterEach(() => {
@@ -122,7 +133,8 @@ describe("JavaScript da interface: comportamento real com DOM isolado", () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ codigo: "<html><body>Gerado</body></html>" })));
     await ui.nodes.get("btnGerar").fire("click");
     expect(ui.nodes.get("preview").srcdoc).toContain("Gerado");
-    expect(ui.nodes.get("status").textContent).toBe("Página gerada com sucesso!");
+    expect(ui.nodes.get("status").textContent).toContain("Sua página está pronta");
+    expect(ui.nodes.get("status").attrs["data-state"]).toBe("success");
     const edit = ui.nodes.get("resultado").children[0];
     expect(edit.hidden).toBe(false);
     await edit.fire("click");
@@ -184,6 +196,77 @@ describe("JavaScript da interface: comportamento real com DOM isolado", () => {
     }});
     await import("../public/js/projetos.js");
     expect(ui.nodes.get("projects").children[0].textContent).toContain("Nenhum projeto salvo");
+  });
+
+  it("preserva estruturas inválidas e recusa identificador legado sem fonte aleatória segura", async () => {
+    const invalid = setup(["projects", "message"], { local: {
+      "thiagoia-legacy-imported-v1": "yes",
+      "thiagoia-projects-v1": JSON.stringify([null])
+    } });
+    await import("../public/js/projetos.js");
+    expect(invalid.nodes.get("projects").children[0].textContent)
+      .toContain("Nenhum projeto salvo pôde ser exibido");
+    expect(invalid.local.getItem("thiagoia-projects-v1")).toBe("[null]");
+
+    vi.resetModules();
+    const legacy = setup(["projects", "message"], { local: {
+      "thiagoia-editor-html-v1": "<html><head><title>Projeto legado</title></head></html>"
+    } });
+    vi.stubGlobal("crypto", {});
+    await import("../public/js/projetos.js");
+    expect(legacy.nodes.get("message").textContent)
+      .toContain("Não foi possível ler os projetos");
+    expect(legacy.local.getItem("thiagoia-editor-html-v1"))
+      .toContain("Projeto legado");
+  });
+
+  it("usa UUID criptográfico alternativo e trata falhas de persistência na lista de projetos", async () => {
+    const legacyHtml = "<html><head><title>Projeto legado</title></head><body></body></html>";
+    const ui = setup(["projects", "message"], { local: {
+      "thiagoia-editor-html-v1": legacyHtml
+    } });
+    const getRandomValues = vi.fn(bytes => {
+      bytes.fill(1);
+      return bytes;
+    });
+    vi.stubGlobal("crypto", { getRandomValues });
+    await import("../public/js/projetos.js");
+    const [project] = JSON.parse(ui.local.getItem("thiagoia-projects-v1"));
+    expect(project.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(getRandomValues).toHaveBeenCalledOnce();
+
+    ui.local.setItem.mockImplementation(() => { throw new Error("storage full"); });
+    await ui.nodes.get("projects").children[0].children[3].children[2].fire("click");
+    expect(ui.nodes.get("message").textContent).toContain("Não foi possível duplicar");
+  });
+
+  it("mantém lista intacta ao cancelar ações ou falhar gravação de renomeação e remoção", async () => {
+    const project = {
+      id: "p1",
+      name: "Primeiro",
+      html: "<html><body>Conteúdo</body></html>",
+      createdAt: "2026-01-01T00:00:00Z",
+      updatedAt: "2026-01-02T00:00:00Z"
+    };
+    const ui = setup(["projects", "message"], { local: {
+      "thiagoia-legacy-imported-v1": "yes",
+      "thiagoia-projects-v1": JSON.stringify([project])
+    } });
+    await import("../public/js/projetos.js");
+    let buttons = ui.nodes.get("projects").children[0].children[3].children;
+    vi.stubGlobal("prompt", vi.fn(() => null));
+    await buttons[1].fire("click");
+    expect(ui.nodes.get("message").textContent).toBe("");
+    await buttons[4].fire("click");
+    expect(JSON.parse(ui.local.getItem("thiagoia-projects-v1"))).toHaveLength(1);
+
+    vi.stubGlobal("prompt", vi.fn(() => "Novo nome válido"));
+    ui.local.setItem.mockImplementation(() => { throw new Error("storage full"); });
+    await buttons[1].fire("click");
+    expect(ui.nodes.get("message").textContent).toContain("Não foi possível renomear");
+    vi.stubGlobal("prompt", vi.fn(() => "Primeiro"));
+    await buttons[4].fire("click");
+    expect(ui.nodes.get("message").textContent).toContain("Não foi possível excluir");
   });
 
   it("editor sem projeto usa rascunho e salva somente o rascunho", async () => {
@@ -327,6 +410,66 @@ describe("JavaScript da interface: comportamento real com DOM isolado", () => {
     ui.local.setItem.mockImplementation(() => { throw new Error("Sem espaço"); });
     await ui.nodes.get("save").fire("click");
     expect(ui.nodes.get("status").textContent).toContain("Sem espaço");
+  });
+
+  it("cria projeto com UUID seguro, tolera falhas auxiliares e mantém URL sincronizada", async () => {
+    const html = "<html><head><title>Projeto novo</title></head><body><h1>Rascunho</h1></body></html>";
+    const ui = setup([
+      "code", "preview", "status", "element-choice", "element-text", "save"
+    ], { local: { "thiagoia-editor-html-v1": html } });
+    ui.session.getItem.mockImplementation(() => { throw new Error("session indisponível"); });
+    const getRandomValues = vi.fn(bytes => {
+      bytes.fill(7);
+      return bytes;
+    });
+    vi.stubGlobal("crypto", { getRandomValues });
+    const originalSetItem = ui.local.setItem.getMockImplementation();
+    ui.local.setItem.mockImplementation((key, value) => {
+      if (key === "thiagoia-editor-html-v1") throw new Error("rascunho indisponível");
+      return originalSetItem(key, value);
+    });
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await import("../public/js/editor.js");
+    expect(ui.nodes.get("code").value).toBe(html);
+    await ui.nodes.get("save").fire("click");
+    const [project] = JSON.parse(ui.local.getItem("thiagoia-projects-v1"));
+    expect(project.name).toBe("Projeto novo");
+    expect(project.html).toBe(html);
+    expect(project.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(getRandomValues).toHaveBeenCalledOnce();
+    expect(ui.history.replaceState).toHaveBeenCalledWith(
+      null, "", "?project=" + encodeURIComponent(project.id)
+    );
+    expect(warning).toHaveBeenCalledWith(
+      "Não foi possível atualizar o rascunho legado:",
+      expect.any(Error)
+    );
+  });
+
+  it("recusa UUID sem fonte segura e não sobrescreve projeto removido após abertura", async () => {
+    const unsafe = setup([
+      "code", "preview", "status", "element-choice", "element-text", "save"
+    ]);
+    vi.stubGlobal("crypto", {});
+    await import("../public/js/editor.js");
+    unsafe.nodes.get("code").value = "<html>Conteúdo</html>";
+    await unsafe.nodes.get("save").fire("click");
+    expect(unsafe.nodes.get("status").textContent)
+      .toContain("não oferece geração segura");
+    expect(unsafe.local.setItem).not.toHaveBeenCalled();
+
+    vi.resetModules();
+    const project = { id: "removed", name: "Removido", html: "<html>Original</html>" };
+    const opened = setup([
+      "code", "preview", "status", "element-choice", "element-text", "save"
+    ], { search: "?project=removed", local: {
+      "thiagoia-projects-v1": JSON.stringify([project])
+    } });
+    await import("../public/js/editor.js");
+    opened.local.setItem("thiagoia-projects-v1", "[]");
+    opened.nodes.get("code").value = "<html>Alterado</html>";
+    await opened.nodes.get("save").fire("click");
+    expect(opened.nodes.get("status").textContent).toContain("Nada foi sobrescrito");
   });
 
   it("gerador recusa uso sem componentes e captcha ausente", async () => {

@@ -8,10 +8,12 @@
   if (!area || !message) return;
 
   const read = () => {
-    try {
-      const value = JSON.parse(localStorage.getItem(KEY) || '[]');
-      return Array.isArray(value) ? value : [];
-    } catch { return []; }
+    const value = JSON.parse(localStorage.getItem(KEY) || '[]');
+    if (!Array.isArray(value) || value.some(project => !project ||
+        typeof project.id !== 'string' || !project.id || typeof project.html !== 'string')) {
+      throw new Error('Lista de projetos inválida.');
+    }
+    return value;
   };
   const write = projects => localStorage.setItem(KEY, JSON.stringify(projects));
   // Gera identificadores exclusivamente com fonte criptograficamente segura.
@@ -43,7 +45,7 @@
       }
       localStorage.setItem('thiagoia-legacy-imported-v1', 'yes');
     }
-  } catch { notify('O armazenamento do navegador não está disponível.'); }
+  } catch { notify('Não foi possível ler os projetos. Os dados existentes foram preservados.'); }
 
   function button(label, className, onClick) {
     const element = document.createElement('button');
@@ -112,7 +114,17 @@
 
   function render() {
     area.replaceChildren();
-    const projects = read().slice().sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+    let projects;
+    try {
+      projects = read().slice().sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+    } catch {
+      notify('Não foi possível ler os projetos. Os dados existentes foram preservados.');
+      const warning = document.createElement('p');
+      warning.className = 'empty';
+      warning.textContent = 'Nenhum projeto salvo pôde ser exibido. Verifique os dados do navegador antes de continuar.';
+      area.append(warning);
+      return;
+    }
     if (!projects.length) {
       const empty = document.createElement('p');
       empty.className = 'empty';

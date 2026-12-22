@@ -89,20 +89,23 @@ describe("Autorizacao HTTP por sessao do servidor", () => {
     expect(resposta.status).toBe(503);
   });
 
-  it.each([
-    ["/api/billing/checkout", "POST"],
-    ["/api/billing/subscribe", "POST"],
-    ["/api/billing/activate", "POST"]
-  ])("recusa rota de compra inexistente %s", async (path, method) => {
+  it("mantém o checkout fechado sem configuração do provedor", async () => {
     const resposta = await worker.fetch(
-      new Request(ORIGIN + path, {
-        method,
+      new Request(ORIGIN + "/api/billing/checkout", {
+        method: "POST",
         headers: { Origin: ORIGIN, "Content-Type": "application/json" },
         body: JSON.stringify({ user_id: "cliente-atacante", plan_id: "agencia", paid: true })
       }),
       {}
     );
-    expect(resposta.status).toBe(404);
-    expect((await resposta.json()).erro).toBe("Rota não encontrada.");
+    expect(resposta.status).toBe(503);
+    expect((await resposta.json()).erro).toBe("As compras ainda não estão disponíveis.");
+  });
+
+  it.each(["/api/billing/subscribe", "/api/billing/activate"])(
+    "recusa rota de billing inexistente %s", async path => {
+      const resposta = await worker.fetch(new Request(ORIGIN + path, { method: "POST" }), {});
+      expect(resposta.status).toBe(404);
+      expect((await resposta.json()).erro).toBe("Rota não encontrada.");
   });
 });

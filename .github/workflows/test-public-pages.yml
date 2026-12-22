@@ -37,10 +37,18 @@ jobs:
           consultar "$PREVIEW/" preview.html 200
           grep -qi 'Thiago IA' preview.html
           consultar "$PREVIEW/planos/" planos.html 200
-          grep -q "19,90" planos.html
-          grep -q "49,90" planos.html
-          grep -q "119,90" planos.html
-          grep -q "Assinaturas ainda não disponíveis" planos.html
+          grep -q "Checkout desativado para homologação" planos.html
+          grep -q 'data-plan-id="inicial"' planos.html
+          consultar "$PREVIEW/api/plans" catalogo.json 200
+          jq -e '
+            .checkoutDisponivel == false and
+            (.planos | map({id, priceCents, credits, creditValidityDays, billingType}) |
+              sort_by(.id) == [
+                {id:"agencia", priceCents:16000, credits:100, creditValidityDays:30, billingType:"one_time"},
+                {id:"inicial", priceCents:3000, credits:10, creditValidityDays:30, billingType:"one_time"},
+                {id:"profissional", priceCents:6000, credits:40, creditValidityDays:30, billingType:"one_time"}
+              ])
+          ' catalogo.json
           consultar "$PREVIEW/editor.html" editor.html 200
           grep -q 'js/editor.js' editor.html
           consultar "$PREVIEW/projetos.html" projetos.html 200

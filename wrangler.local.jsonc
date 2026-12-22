@@ -1,0 +1,61 @@
+{
+  "name": "gerador-local",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-10-28",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/gerar",
+      "/api/*"
+    ]
+  },
+  "vars": {
+    "TURNSTILE_TEST_MODE": "true",
+    "ENABLE_GENERATION": "true",
+    "ENABLE_CHECKOUT": "false",
+    "ENABLE_BILLING_RECONCILIATION": "false",
+    "ENABLE_AUTH_REGISTRATION": "false",
+    "ENABLE_PROJECTS_D1": "true"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gerador-local-db",
+      "database_id": "00000000-0000-4000-8000-000000000002",
+      "migrations_dir": "migrations/local"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "LIMITE_GERACAO",
+      "namespace_id": "2010",
+      "simple": {
+        "limit": 20,
+        "period": 60
+      }
+    },
+    {
+      "name": "AUTH_RATE_LIMIT",
+      "namespace_id": "2011",
+      "simple": {
+        "limit": 5,
+        "period": 60
+      }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "COTA_DIARIA",
+        "class_name": "CotaDiaria"
+      }
+    ]
+  },
+  "exports": {
+    "CotaDiaria": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    }
+  }
+}

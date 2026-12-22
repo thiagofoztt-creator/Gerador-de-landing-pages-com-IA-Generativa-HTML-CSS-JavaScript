@@ -110,6 +110,35 @@ describe('Cliente de projetos D1 na mesma origem', () => {
 });
 
 describe('Editor D1 nao substitui nem herda projetos locais', () => {
+  it('mantém indicação de alterações feitas enquanto o salvamento remoto está em andamento', async () => {
+    const project = { id: '01234567-89ab-4cde-8abc-0123456789ab',
+      name: 'Remoto', html: '<html>Original</html>', revision: 1 };
+    let finishSave;
+    const pendingSave = new Promise(resolve => { finishSave = resolve; });
+    const spy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(Response.json({ project }))
+      .mockImplementationOnce(() => pendingSave)
+      .mockResolvedValueOnce(Response.json({ project: { ...project,
+        html: '<html>Alterado durante envio</html>', revision: 3 } }));
+    const ui = fakeEditor('?cloud=' + project.id);
+    await import('../public/js/editor.js');
+    await vi.waitFor(() => expect(ui.nodes.get('save').disabled).toBe(false));
+    ui.nodes.get('code').value = '<html>Enviado</html>';
+    await ui.nodes.get('save').fire('click');
+    expect(spy).toHaveBeenCalledTimes(2);
+    ui.nodes.get('code').value = '<html>Alterado durante envio</html>';
+    finishSave(Response.json({ project: { ...project, html: '<html>Enviado</html>', revision: 2 } }));
+    await vi.waitFor(() => expect(ui.nodes.get('save').disabled).toBe(false));
+    expect(ui.nodes.get('status').textContent).toContain('ainda precisam ser salvas');
+    expect(ui.nodes.get('save').textContent).toBe('Salvar na nuvem');
+    expect(ui.nodes.get('code').value).toBe('<html>Alterado durante envio</html>');
+    await ui.nodes.get('save').fire('click');
+    await vi.waitFor(() => expect(ui.nodes.get('status').textContent).toContain('Salvo na nuvem'));
+    expect(JSON.parse(spy.mock.calls[2][1].body)).toMatchObject({
+      html: '<html>Alterado durante envio</html>', expectedRevision: 2
+    });
+  });
+
   it('carrega projeto remoto e salva somente com revisao do servidor', async () => {
     const localHtml = '<html><body><h1>LOCAL</h1></body></html>';
     const project = { id:'01234567-89ab-4cde-8abc-0123456789ab',

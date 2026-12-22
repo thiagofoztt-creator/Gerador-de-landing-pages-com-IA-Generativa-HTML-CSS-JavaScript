@@ -53,17 +53,22 @@ async function gerar({
 }
 
 function simularRede({ respostaTurnstile, respostaGemini } = {}) {
+  let tentativaGemini = 0;
   return vi.spyOn(globalThis, "fetch").mockImplementation(async endereco => {
     const url = String(endereco);
     if (url === SITEVERIFY) {
       if (respostaTurnstile instanceof Error) throw respostaTurnstile;
-      return respostaTurnstile ?? Response.json({
+      return respostaTurnstile?.clone() ?? Response.json({
         success: true,
         hostname: "preview.example"
       });
     }
     if (url.includes("generateContent") && respostaGemini !== undefined) {
-      return respostaGemini;
+      const resposta = Array.isArray(respostaGemini)
+        ? respostaGemini[tentativaGemini++]
+        : respostaGemini;
+      if (resposta instanceof Error) throw resposta;
+      if (resposta instanceof Response) return resposta.clone();
     }
     throw new Error("Chamada externa inesperada: " + url);
   });
@@ -212,12 +217,25 @@ describe("Protecao de origem da rota /gerar", () => {
       gemini: Response.json({ error: { status: "UNAVAILABLE" } }, { status: 503 }),
       confirmar: true,
       status: 502,
-      erro: "Falha na comunicação com a IA.",
+      erro: "O Gemini está indisponível no momento. Tente novamente em instantes.",
+      codigo: "GEMINI_UNAVAILABLE",
+      chamadasRede: 3,
       confirma: false
     },
     {
       nome: "HTML incompleto",
       gemini: dadosGemini("<html><body>Pagina incompleta"),
+      confirmar: true,
+      status: 502,
+      erro: "A IA não retornou HTML completo.",
+      confirma: false
+    },
+    {
+      nome: "HTML encerrado com resposta truncada",
+      gemini: Response.json({ candidates: [{
+        finishReason: "MAX_TOKENS",
+        content: { parts: [{ text: HTML_VALIDO }] }
+      }] }),
       confirmar: true,
       status: 502,
       erro: "A IA não retornou HTML completo.",
@@ -232,7 +250,7 @@ describe("Protecao de origem da rota /gerar", () => {
       confirma: true
     }
   ])("controla reserva quando $nome", async ({
-    gemini, confirmar, status, erro, confirma
+    gemini, confirmar, status, erro, codigo, chamadasRede = 2, confirma
   }) => {
     const { contador, reservaId } = contadorTeste({ confirmar });
     const fetchSimulado = simularRede({ respostaGemini: gemini });
@@ -252,7 +270,7 @@ describe("Protecao de origem da rota /gerar", () => {
       expect(dados.codigo).toContain("<html>");
       expect(dados.codigo).toContain("</html>");
     } else {
-      expect(dados).toEqual({ erro });
+      expect(dados).toEqual(codigo ? { erro, codigo } : { erro });
     }
 
     expect(contador.reservar).toHaveBeenCalledTimes(1);
@@ -267,7 +285,123 @@ describe("Protecao de origem da rota /gerar", () => {
       expect(contador.cancelar).toHaveBeenCalledTimes(1);
       expect(contador.cancelar).toHaveBeenCalledWith(reservaId);
     }
-    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    expect(fetchSimulado).toHaveBeenCalledTimes(chamadasRede);
     expect(fetchSimulado.mock.calls[0][0]).toBe(SITEVERIFY);
+  });
+
+  it("usa modelo alternativo após 503 com uma única reserva e confirmação", async () => {
+    const { contador, reservaId } = contadorTeste();
+    const fetchSimulado = simularRede({ respostaGemini: [
+      Response.json({ error: { status: "UNAVAILABLE" } }, { status: 503 }),
+      dadosGemini(HTML_VALIDO)
+    ] });
+    const env = ambienteComTurnstile({
+      COTA_DIARIA: { getByName: () => contador }
+    });
+    const resposta = await gerar({ env });
+    expect(resposta.status).toBe(200);
+    expect(await resposta.json()).toEqual({ codigo: HTML_VALIDO });
+    expect(fetchSimulado).toHaveBeenCalledTimes(3);
+    expect(fetchSimulado.mock.calls[0][0]).toBe(SITEVERIFY);
+    const [principal, alternativa] = fetchSimulado.mock.calls.slice(1);
+    expect(principal[0]).toMatch(/\/gemini-2\.5-flash:generateContent$/);
+    expect(alternativa[0]).toMatch(/\/gemini-3\.5-flash-lite:generateContent$/);
+    const corpoPrincipal = JSON.parse(principal[1].body);
+    const corpoAlternativa = JSON.parse(alternativa[1].body);
+    expect(corpoAlternativa.contents).toEqual(corpoPrincipal.contents);
+    expect(corpoAlternativa.generationConfig.thinkingConfig).toEqual({ thinkingLevel: "MINIMAL" });
+    expect(corpoAlternativa.generationConfig).not.toHaveProperty("temperature");
+    expect(corpoAlternativa.generationConfig.maxOutputTokens).toBeGreaterThan(0);
+    expect(alternativa[1].headers).toEqual(principal[1].headers);
+    expect(contador.reservar).toHaveBeenCalledTimes(1);
+    expect(contador.confirmar).toHaveBeenCalledTimes(1);
+    expect(contador.confirmar).toHaveBeenCalledWith(reservaId);
+    expect(contador.cancelar).not.toHaveBeenCalled();
+    expect(env.LIMITE_GERACAO.limit).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { status: 400, codigo: "GEMINI_REQUEST_INVALID", erro: "O Gemini recusou os parâmetros de geração. Confira a configuração do modelo no servidor." },
+    { status: 401, codigo: "GEMINI_API_KEY_INVALID", erro: "A chave Gemini é inválida ou expirou. Atualize GEMINI_API_KEY no arquivo usado pelo servidor e reinicie-o." },
+    { status: 402, codigo: "GEMINI_BILLING_REQUIRED", erro: "O projeto Gemini precisa de créditos ou faturamento habilitado. Confira o Google AI Studio." },
+    { status: 403, codigo: "GEMINI_PERMISSION_DENIED", erro: "O Google recusou a chave Gemini. Confira as permissões e o status da chave no Google AI Studio." },
+    { status: 404, codigo: "GEMINI_MODEL_UNAVAILABLE", erro: "O modelo Gemini configurado não está disponível para esta chave. Confira o modelo configurado no servidor." },
+    { status: 429, codigo: "GEMINI_QUOTA_EXCEEDED", erro: "A cota da API Gemini foi atingida. Confira os limites e o faturamento do projeto no Google AI Studio." }
+  ])("HTTP $status não repete a geração nem expõe mensagem externa", async ({ status, codigo, erro }) => {
+    const { contador, reservaId } = contadorTeste();
+    const mensagemExterna = "diagnóstico externo privado chave-ficticia-para-testes";
+    const fetchSimulado = simularRede({ respostaGemini: Response.json({
+      error: { message: mensagemExterna, details: [{ debugInfo: mensagemExterna }] }
+    }, { status }) });
+    const resposta = await gerar({ env: ambienteComTurnstile({
+      COTA_DIARIA: { getByName: () => contador }
+    }) });
+    expect(resposta.status).toBe(status === 429 ? 429 : 502);
+    const dados = await resposta.json();
+    expect(dados).toEqual({ erro, codigo });
+    expect(JSON.stringify(dados)).not.toContain(mensagemExterna);
+    expect(JSON.stringify(dados)).not.toContain("chave-ficticia-para-testes");
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+    expect(contador.reservar).toHaveBeenCalledTimes(1);
+    expect(contador.confirmar).not.toHaveBeenCalled();
+    expect(contador.cancelar).toHaveBeenCalledTimes(1);
+    expect(contador.cancelar).toHaveBeenCalledWith(reservaId);
+  });
+
+  it.each([
+    {
+      nome: "rede",
+      falha: new TypeError("fetch failed: diagnóstico privado"),
+      status: 502,
+      codigo: "UPSTREAM_NETWORK_ERROR",
+      erro: "O servidor não conseguiu conectar ao Google Gemini. Verifique a conexão e as permissões de rede do servidor."
+    },
+    {
+      nome: "timeout",
+      falha: new DOMException("diagnóstico privado", "TimeoutError"),
+      status: 504,
+      codigo: "UPSTREAM_TIMEOUT",
+      erro: "O serviço demorou para responder. Tente novamente."
+    }
+  ])("falha de $nome nos dois modelos devolve diagnóstico seguro e libera reserva", async ({ falha, status, codigo, erro }) => {
+    const { contador, reservaId } = contadorTeste();
+    const fetchSimulado = simularRede({ respostaGemini: falha });
+    const resposta = await gerar({ env: ambienteComTurnstile({
+      COTA_DIARIA: { getByName: () => contador }
+    }) });
+    expect(resposta.status).toBe(status);
+    expect(await resposta.json()).toEqual({ erro, codigo });
+    expect(fetchSimulado).toHaveBeenCalledTimes(3);
+    expect(contador.reservar).toHaveBeenCalledTimes(1);
+    expect(contador.confirmar).not.toHaveBeenCalled();
+    expect(contador.cancelar).toHaveBeenCalledTimes(1);
+    expect(contador.cancelar).toHaveBeenCalledWith(reservaId);
+  });
+
+  it("remove Markdown e ignora partes de raciocinio da resposta Gemini", async () => {
+    const { contador } = contadorTeste();
+    simularRede({ respostaGemini: Response.json({ candidates: [{
+      finishReason: "STOP",
+      content: { parts: [
+        { thought: true, text: "Raciocinio interno que nao pertence ao HTML" },
+        { text: "```html\n" + HTML_VALIDO + "\n```" }
+      ] }
+    }] }) });
+    const resposta = await gerar({ env: ambienteComTurnstile({
+      COTA_DIARIA: { getByName: () => contador }
+    }) });
+    expect(resposta.status).toBe(200);
+    expect(await resposta.json()).toEqual({ codigo: HTML_VALIDO });
+    expect(contador.confirmar).toHaveBeenCalledTimes(1);
+    expect(contador.cancelar).not.toHaveBeenCalled();
+  });
+
+  it("limita o corpo da geracao em bytes antes de consumir cota ou rede", async () => {
+    const fetchSimulado = simularRede();
+    const env = ambienteComTurnstile();
+    const resposta = await gerar({ env, body: { descricao: DESCRICAO, extra: "🔐".repeat(1100) } });
+    expect(resposta.status).toBe(413);
+    expect(env.LIMITE_GERACAO.limit).not.toHaveBeenCalled();
+    expect(fetchSimulado).not.toHaveBeenCalled();
   });
 });

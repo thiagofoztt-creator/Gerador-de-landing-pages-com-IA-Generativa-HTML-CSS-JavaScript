@@ -7,10 +7,6 @@
         content="width=device-width, initial-scale=1">
   <title>Cadastro de Teste | Thiago IA</title>
 
-  <script
-    src="https://challenges.cloudflare.com/turnstile/v0/api.js"
-    async defer>
-  </script>
 
   <style>
     * { box-sizing: border-box; }
@@ -109,6 +105,7 @@
   </form>
 </main>
 
+<script src="js/turnstile.js"></script>
 <script>
   const form = document.getElementById("cadastro");
   const mensagem = document.getElementById("mensagem");
@@ -126,7 +123,13 @@
       return;
     }
 
-    const token = window.turnstile?.getResponse();
+    let token;
+    try {
+      token = window.turnstile?.getResponse?.();
+    } catch {
+      mensagem.textContent = "A verificação de segurança ainda não está pronta. Tente novamente.";
+      return;
+    }
 
     if (!token) {
       mensagem.textContent =
@@ -179,14 +182,15 @@ try {
         form.reset();
       } else {
         mensagem.textContent =
-          resultado.erro || "Não foi possível cadastrar.";
+          typeof resultado?.erro === "string" ? resultado.erro : "Não foi possível cadastrar.";
       }
     } catch {
       mensagem.textContent =
         "Falha na comunicação com o servidor.";
     } finally {
       enviar.disabled = false;
-      window.turnstile?.reset();
+      try { window.turnstile?.reset?.(); }
+      catch { /* A próxima tentativa informará se a verificação ainda não está pronta. */ }
     }
   });
 </script>

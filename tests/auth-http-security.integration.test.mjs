@@ -75,4 +75,30 @@ describe('Rotas de autenticacao - respostas de seguranca', () => {
     }), { ...FAIL_CLOSED, ENABLE_AUTH_REGISTRATION: 'false' });
     expect(resposta.status).toBe(503);
   });
+
+  it('limita os corpos de login e cadastro em bytes UTF-8 sem Content-Length', async () => {
+    for (const path of ['/api/auth/login', '/api/auth/register']) {
+      const resposta = await worker.fetch(requisicao(path, {
+        method: 'POST',
+        headers: { Origin: ORIGIN, 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.2' },
+        body: JSON.stringify({ name: '🔐'.repeat(1100) })
+      }), { ...FAIL_CLOSED, ENABLE_AUTH_REGISTRATION: 'true' });
+      expect(resposta.status).toBe(413);
+      expect(await resposta.json()).toEqual({ erro: 'Requisição muito grande.' });
+    }
+  });
+
+  it('cadastro trata falha na leitura do corpo sem rejeitar o handler', async () => {
+    const body = new ReadableStream({
+      start(controller) { controller.error(new Error('falha simulada de leitura')); }
+    });
+    const resposta = await worker.fetch(requisicao('/api/auth/register', {
+      method: 'POST',
+      headers: { Origin: ORIGIN, 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.2' },
+      body,
+      duplex: 'half'
+    }), { ...FAIL_CLOSED, ENABLE_AUTH_REGISTRATION: 'true' });
+    expect(resposta.status).toBe(400);
+    expect(await resposta.json()).toEqual({ erro: 'JSON inválido.' });
+  });
 });

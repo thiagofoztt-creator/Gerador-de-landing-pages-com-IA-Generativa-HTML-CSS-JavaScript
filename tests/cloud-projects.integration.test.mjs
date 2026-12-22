@@ -31,13 +31,16 @@ class Node {
     return null;
   }
 }
-function setup(localProjects = []) {
+function setup(localProjects = [], missingIds = []) {
   const ids=['cloud-projects','cloud-status','cloud-refresh','cloud-more','projects'];
   const nodes = new Map(ids.map(id => [id,new Node()]));
   const store = new Map([['thiagoia-projects-v1',JSON.stringify(localProjects)]]);
   const localStorage = { getItem: vi.fn(key => store.get(key) || null),
     setItem: vi.fn((k,v) => store.set(k,String(v))), removeItem: vi.fn(k=>store.delete(k)) };
-  const document = { getElementById: id=>nodes.get(id)||null, createElement: tag => new Node(tag) };
+  const document = {
+    getElementById: id => missingIds.includes(id) ? null : nodes.get(id) || null,
+    createElement: tag => new Node(tag)
+  };
   for (const project of localProjects) {
     const card=new Node('article');
     const anchor=new Node('a'); anchor.className='open';
@@ -65,6 +68,13 @@ describe('Painel remoto opcional sem perda de projetos locais', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(ui.nodes.get('projects').children).toHaveLength(1);
     expect(ui.localStorage.setItem).not.toHaveBeenCalled();
+  });
+
+  it('nao inicializa o painel quando falta um elemento estrutural', async () => {
+    const ui=setup([], ['cloud-refresh']);
+    await import('../public/js/cloud-projects.js');
+    expect(ui.nodes.get('cloud-refresh').listeners.click).toBeUndefined();
+    expect(ui.nodes.get('cloud-status').textContent).toBe('');
   });
 
   it('ao consultar, oferece copia voluntaria e nao altera nem remove projeto local', async () => {
@@ -120,6 +130,82 @@ describe('Painel remoto opcional sem perda de projetos locais', () => {
     await vi.waitFor(() => expect(ui.nodes.get('cloud-status').textContent).toContain('preservados'));
     expect(ui.nodes.get('projects').children).toHaveLength(1);
     expect(ui.localStorage.setItem).not.toHaveBeenCalled();
+  });
+
+  it('trata copia cancelada, sem HTML e resposta incompleta sem perder o original', async () => {
+    const projects = [
+      {id:'sem-html',name:'Sem HTML'},
+      {id:'resposta-incompleta',name:'Projeto incompleto',html:'<p>Local</p>'}
+    ];
+    const ui=setup(projects);
+    const fetchSpy=vi.spyOn(globalThis,'fetch')
+      .mockResolvedValueOnce(Response.json({projects:[],nextCursor:null}))
+      .mockResolvedValueOnce(Response.json({project:{}},{status:201}));
+    await import('../public/js/cloud-projects.js');
+    await ui.nodes.get('cloud-refresh').fire('click');
+    await vi.waitFor(() => expect(ui.nodes.get('cloud-status').textContent)
+      .toContain('carregados'));
+    const cards=ui.nodes.get('projects').children;
+    await cards[0].children[1].children[0].fire('click');
+    expect(ui.nodes.get('cloud-status').textContent).toContain('não contém HTML');
+    expect(globalThis.confirm).not.toHaveBeenCalled();
+
+    await cards[1].children[1].children[0].fire('click');
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(ui.nodes.get('cloud-status').textContent)
+      .toContain('Falha ao copiar'));
+    expect(ui.localStorage.setItem).not.toHaveBeenCalled();
+    expect(cards[1].children[1].children[0].disabled).toBe(false);
+  });
+
+  it('mostra erro para armazenamento local inválido e preserva cartões existentes', async () => {
+    const ui=setup([{id:'local-1',name:'Local',html:'<p>Local</p>'}]);
+    ui.localStorage.getItem.mockReturnValueOnce('{');
+    vi.spyOn(globalThis,'fetch').mockResolvedValue(Response.json({
+      projects:[{id:'cloud-1',name:'Remoto',updatedAt:'not-a-date'}],nextCursor:null
+    }));
+    await import('../public/js/cloud-projects.js');
+    await ui.nodes.get('cloud-refresh').fire('click');
+    await vi.waitFor(() => expect(ui.nodes.get('cloud-status').textContent)
+      .toContain('Lista local inválida'));
+    expect(ui.nodes.get('cloud-projects').children[0].children[1].textContent)
+      .toBe('Data não disponível');
+    expect(ui.nodes.get('projects').children[0].children[1].children).toHaveLength(0);
+    expect(ui.localStorage.setItem).not.toHaveBeenCalled();
+  });
+
+  it('converte JSON local malformado em mensagem e evita cópias duplicadas', async () => {
+    const project={id:'local-1',name:'Local',html:'<p>Local</p>'};
+    const ui=setup([project]);
+    const fetchSpy=vi.spyOn(globalThis,'fetch')
+      .mockResolvedValueOnce(Response.json({projects:[],nextCursor:null}))
+      .mockResolvedValueOnce(Response.json({projects:[],nextCursor:null}));
+    await import('../public/js/cloud-projects.js');
+    await ui.nodes.get('cloud-refresh').fire('click');
+    await vi.waitFor(() => expect(ui.nodes.get('cloud-status').textContent)
+      .toContain('carregados'));
+    expect(ui.nodes.get('projects').children[0].children[1].children).toHaveLength(1);
+    ui.localStorage.getItem.mockReturnValueOnce('{');
+    await ui.nodes.get('cloud-refresh').fire('click');
+    await vi.waitFor(() => expect(ui.nodes.get('cloud-status').textContent)
+      .toContain('Lista local inválida'));
+    expect(ui.nodes.get('projects').children[0].children[1].children).toHaveLength(1);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignora respostas inválidas e impede consultas concorrentes', async () => {
+    const ui=setup();
+    let resolveList;
+    const fetchSpy=vi.spyOn(globalThis,'fetch').mockImplementation(() =>
+      new Promise(resolve => { resolveList=resolve; }));
+    await import('../public/js/cloud-projects.js');
+    await ui.nodes.get('cloud-refresh').fire('click');
+    await ui.nodes.get('cloud-refresh').fire('click');
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    resolveList(Response.json({projects:'invalid',nextCursor:null}));
+    await vi.waitFor(() => expect(ui.nodes.get('cloud-status').textContent)
+      .toContain('Lista inválida do servidor'));
+    expect(ui.nodes.get('cloud-refresh').disabled).toBe(false);
   });
 
   it('paginação carrega paginas remotas sem repetir conteudo e sem baixar HTML em lote', async () => {

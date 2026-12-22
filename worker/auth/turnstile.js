@@ -1,11 +1,13 @@
-
+import { turnstileConfig, validTurnstileResult } from "../turnstile-config.js";
 export async function validateAuthTurnstile(
   request,
   env,
   token,
   expectedAction = "register"
 ) {
-  if (!env.TURNSTILE_SECRET_KEY) {
+  const hostname = new URL(request.url).hostname;
+  const config = turnstileConfig(env, hostname);
+  if (!config.secret) {
     console.error("Turnstile de autenticação não configurado.");
     return false;
   }
@@ -19,8 +21,6 @@ export async function validateAuthTurnstile(
   }
 
   try {
-    const url = new URL(request.url);
-
     const response = await fetch(
       "https://challenges.cloudflare.com/turnstile/v0/siteverify",
       {
@@ -29,7 +29,7 @@ export async function validateAuthTurnstile(
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          secret: env.TURNSTILE_SECRET_KEY,
+          secret: config.secret,
           response: token,
           remoteip:
             request.headers.get("CF-Connecting-IP") ||
@@ -43,11 +43,7 @@ export async function validateAuthTurnstile(
 
     const result = await response.json();
 
-    return (
-      result.success === true &&
-      result.hostname === url.hostname &&
-      result.action === expectedAction
-    );
+    return validTurnstileResult(result, { hostname, testMode: config.testMode, action: expectedAction });
   } catch (error) {
     console.error("Falha na validação do Turnstile.");
     return false;

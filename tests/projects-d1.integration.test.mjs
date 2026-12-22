@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { env } from "cloudflare:test";
 import worker from "../worker/index.js";
 import { createSession } from "../worker/auth/session.js";
+import { handleProjects } from "../worker/projects/api.js";
 import authSchema from "./fixtures/auth_schema.sql?raw";
 import projectsSchema from "../migrations/0001_projects_hml.sql?raw";
 
@@ -198,5 +199,45 @@ describe("Projetos privados no D1 isolado", () => {
     expect((await call(env.DB, "/api/projects/" + id, "POST")).status).toBe(405);
     expect((await call(env.DB, "/api/projects/" + id, "PUT", "",
       { name: "X", html: "<p>Y</p>" }, { Origin: "https://evil.example" })).status).toBe(403);
+  });
+
+  it("valida corpo vazio, payloads JSON, revisões e contas bloqueadas", async () => {
+    const db = env.DB;
+    const ownerId = crypto.randomUUID();
+    await db.prepare("INSERT INTO users (id,email,display_name) VALUES (?,?,?)")
+      .bind(ownerId, `${ownerId}@example.test`, "Edge Owner").run();
+    const cookie = (await createSession(db, ownerId)).cookie.split(";")[0];
+
+    expect((await call(db, "/api/projects", "POST", cookie, undefined, {
+      "Content-Type": "application/json"
+    })).status).toBe(400);
+    for (const body of ["null", "[]", "{"]) {
+      expect((await call(db, "/api/projects", "POST", cookie, body)).status).toBe(400);
+    }
+    expect((await call(db, "/api/projects", "POST", cookie, {
+      name: "Com revisão", html: "<p>Conteúdo</p>", expectedRevision: 1
+    })).status).toBe(400);
+    expect((await call(db, "/api/projects", "POST", cookie,
+      "x".repeat(262145))).status).toBe(413);
+
+    const created = await read(await call(db, "/api/projects", "POST", cookie, {
+      name: "Projeto atualizável", html: "<p>Conteúdo</p>"
+    }));
+    const projectId = created.body.project.id;
+    for (const expectedRevision of [undefined, 0, 1.5]) {
+      const body = { name: "Alteração", html: "<p>Nova versão</p>" };
+      if (expectedRevision !== undefined) body.expectedRevision = expectedRevision;
+      expect((await call(db, `/api/projects/${projectId}`, "PUT", cookie, body)).status).toBe(400);
+    }
+
+    await db.prepare("UPDATE users SET account_status = 'blocked' WHERE id = ?")
+      .bind(ownerId).run();
+    expect((await call(db, "/api/projects", "GET", cookie)).status).toBe(403);
+
+    const unknownRoute = await handleProjects(request("/api/projects/nested/path"), {
+      DB: db,
+      ENABLE_PROJECTS_D1: ENABLED
+    });
+    expect(unknownRoute.status).toBe(404);
   });
 });

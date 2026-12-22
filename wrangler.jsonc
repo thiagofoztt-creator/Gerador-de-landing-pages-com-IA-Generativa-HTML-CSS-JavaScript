@@ -1,8 +1,34 @@
 {
   "name": "gerador-de-landing-pages-com-ia",
   "keep_vars": true,
+  "workers_dev": true,
+  "vars": {
+    "ENABLE_GENERATION": "true",
+    "ENABLE_CHECKOUT": "false",
+    "ENABLE_BILLING_RECONCILIATION": "false",
+    "TURNSTILE_TEST_MODE": "false",
+    "ENABLE_AUTH_REGISTRATION": "false",
+    "ENABLE_PROJECTS_D1": "false"
+  },
+  "secrets": {
+    "required": ["GEMINI_API_KEY", "TURNSTILE_SECRET_KEY"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "thiagoia-pagamentos-prod",
+      "database_id": "d350cf96-c30c-4d9d-8475-a9ec4dc726bc",
+      "migrations_dir": "migrations/production"
+    }
+  ],
   "main": "worker/index.js",
   "compatibility_date": "2026-10-28",
+  "routes": [
+    {
+      "pattern": "gerador.solucoesdigitaisdev.com.br",
+      "custom_domain": true
+    }
+  ],
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
@@ -43,44 +69,54 @@
       "storage": "sqlite"
     }
   },
-  "previews": {
-    "vars": {
-      "ENABLE_GENERATION": "true",
-      "ENABLE_AUTH_REGISTRATION": "false",
-      "ENABLE_PROJECTS_D1": "true"
-    },
-    "d1_databases": [
-      {
-        "binding": "DB",
-        "database_name": "thiagoia-hml",
-        "database_id": "c0de557a-dfa6-484d-a0e1-14cbcd7f7789"
-      }
-    ],
-    "ratelimits": [
-      {
-        "name": "LIMITE_GERACAO",
-        "namespace_id": "2002",
-        "simple": {
-          "limit": 20,
-          "period": 60
-        }
+  "env": {
+    "preview": {
+      "routes": [],
+      "vars": {
+        "ENABLE_GENERATION": "true",
+        "ENABLE_CHECKOUT": "false",
+        "ENABLE_BILLING_RECONCILIATION": "false",
+        "TURNSTILE_TEST_MODE": "false",
+        "ENABLE_AUTH_REGISTRATION": "true",
+        "ENABLE_PROJECTS_D1": "true"
       },
-      {
-        "name": "AUTH_RATE_LIMIT",
-        "namespace_id": "2003",
-        "simple": {
-          "limit": 5,
-          "period": 60
-        }
-      }
-    ],
-    "durable_objects": {
-      "bindings": [
+      "d1_databases": [
         {
-          "name": "COTA_DIARIA",
-          "class_name": "CotaDiaria"
+          "binding": "DB",
+          "database_name": "thiagoia-hml",
+          "database_id": "c0de557a-dfa6-484d-a0e1-14cbcd7f7789",
+          "migrations_dir": "migrations/production"
         }
-      ]
+      ],
+      "secrets": {
+        "required": ["GEMINI_API_KEY", "TURNSTILE_SECRET_KEY"]
+      },
+      "ratelimits": [
+        {
+          "name": "LIMITE_GERACAO",
+          "namespace_id": "2002",
+          "simple": {
+            "limit": 20,
+            "period": 60
+          }
+        },
+        {
+          "name": "AUTH_RATE_LIMIT",
+          "namespace_id": "2003",
+          "simple": {
+            "limit": 5,
+            "period": 60
+          }
+        }
+      ],
+      "durable_objects": {
+        "bindings": [
+          {
+            "name": "COTA_DIARIA",
+            "class_name": "CotaDiaria"
+          }
+        ]
+      }
     }
   }
 }

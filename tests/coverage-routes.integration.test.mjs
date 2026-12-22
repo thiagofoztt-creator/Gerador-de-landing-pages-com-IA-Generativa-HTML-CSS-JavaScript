@@ -128,7 +128,17 @@ describe("Respostas de erro do Worker sem operacoes externas", () => {
   });
 
   it("cadastro com origem e captcha validos cadastra usuario e nao retorna hash", async () => {
-    const db = { prepare: () => ({ bind: () => ({}) }), batch: vi.fn(async () => []) };
+    const db = {
+      prepare: sql => ({
+        bind: () => ({
+          run: async () => {
+            if (!sql.includes("INSERT INTO user_sessions")) throw new Error("SQL inesperado");
+            return { meta: { changes: 1 } };
+          }
+        })
+      }),
+      batch: vi.fn(async () => [])
+    };
     const spy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       Response.json({ success: true, hostname: "auth-test.example", action: "register" })
     );
@@ -140,6 +150,7 @@ describe("Respostas de erro do Worker sem operacoes externas", () => {
     const payload = await response.json();
     expect(payload.usuario.email).toBe("pessoa@example.com");
     expect(payload.usuario.password_hash).toBeUndefined();
+    expect(response.headers.get("Set-Cookie")).toContain("HttpOnly");
     expect(db.batch).toHaveBeenCalledTimes(1);
     expect(spy).toHaveBeenCalledTimes(1);
   });

@@ -1,4 +1,7 @@
 
+import { pbkdf2Async } from "@noble/hashes/pbkdf2.js";
+import { sha256 } from "@noble/hashes/sha2.js";
+
 const ITERATIONS = 600000;
 const ALGORITHM = "PBKDF2-SHA256";
 const encoder = new TextEncoder();
@@ -29,18 +32,31 @@ async function derive(password, salt, iterations) {
     ["deriveBits"]
   );
 
-  return new Uint8Array(
-    await crypto.subtle.deriveBits(
-      {
-        name: "PBKDF2",
-        salt,
-        iterations,
-        hash: "SHA-256"
-      },
-      key,
-      256
-    )
-  );
+  try {
+    return new Uint8Array(
+      await crypto.subtle.deriveBits(
+        {
+          name: "PBKDF2",
+          salt,
+          iterations,
+          hash: "SHA-256"
+        },
+        key,
+        256
+      )
+    );
+  } catch (error) {
+    // Workers de producao limitam PBKDF2 nativo a 100000 iteracoes.
+    // A implementacao padrao da biblioteca preserva o custo e hashes existentes.
+    if (error?.name !== "NotSupportedError" ||
+        !/iteration counts above \d+ are not supported/i.test(error.message || "")) {
+      throw error;
+    }
+    return pbkdf2Async(sha256, encoder.encode(password), salt, {
+      c: iterations,
+      dkLen: 32
+    });
+  }
 }
 
 export async function hashPassword(password) {

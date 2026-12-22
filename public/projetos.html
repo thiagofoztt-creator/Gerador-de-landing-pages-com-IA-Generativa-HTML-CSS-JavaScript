@@ -1,1 +1,26 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Meus Projetos — ThiagoIA</title><link rel="stylesheet" href="projetos.css"><script defer src="js/projetos.js"></script></head><body><header><a class="logo" href="/">✦ Thiago<span>IA</span></a><nav><a href="/">Criar com Gemini</a><a href="editor.html">Editor</a></nav></header><main><div class="headline"><div><p class="eyebrow">ESPAÇO CRIATIVO</p><h1>Meus <span>Projetos</span></h1><p>Sites salvos neste navegador. Faça backup baixando o HTML.</p></div><a class="new" href="/">+ Gerar novo site</a></div><p id="message" role="status" aria-live="polite"></p><h2>Projetos neste navegador</h2><section id="projects" class="grid" aria-label="Seus projetos locais"></section><section class="cloud-section" aria-labelledby="cloud-heading"><div class="cloud-header"><div><h2 id="cloud-heading">Projetos na nuvem</h2><p>Opcional: abra projetos da sua conta e copie projetos locais somente quando solicitar. Os originais locais nunca são apagados.</p></div><div><button id="cloud-refresh" type="button">Consultar minha conta</button><button id="cloud-more" type="button" hidden>Carregar mais</button></div></div><p id="cloud-status" role="status" aria-live="polite">Clique em Consultar minha conta para verificar disponibilidade.</p><div id="cloud-projects" class="grid"></div></section></main><footer>Projetos locais permanecem neste navegador. A sincronização da nuvem exige ativação no servidor.</footer></body></html>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09090f">
+  <meta name="description" content="Reabra, personalize e exporte os projetos que você salvou com o Thiago IA.">
+  <title>Meus projetos — Thiago IA</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/projetos.css">
+  <script defer src="/js/projetos.js"></script>
+</head>
+<body>
+  <header class="site-header"><nav class="nav container" aria-label="Navegação principal"><a class="brand" href="/" aria-label="Thiago IA, início"><span class="brand-mark" aria-hidden="true">✦</span><span>Thiago<span class="brand-accent">IA</span></span></a><div class="project-nav"><a href="/editor.html">Editor visual</a><a class="nav-action" href="/#criador">Criar nova página <span aria-hidden="true">↗</span></a></div></nav></header>
+  <main class="projects-main container">
+    <div class="headline"><div><p class="kicker">SEU ESPAÇO CRIATIVO</p><h1>Ideias que<br>já ganharam <span class="gradient-text">forma.</span></h1><p>Reabra seus projetos, refine os detalhes e continue de onde parou.</p></div><a class="button button-primary new" href="/#criador">Criar um novo projeto <span aria-hidden="true">↗</span></a></div>
+    <div class="library-heading"><h2>Meus projetos</h2><span><span aria-hidden="true">◇</span> Salvos neste navegador</span></div>
+    <p id="message" role="status" aria-live="polite"></p>
+    <section id="projects" class="grid" aria-label="Seus projetos locais"></section>
+    <div class="backup-note"><span aria-hidden="true">↗</span><p><strong>Suas ideias merecem uma cópia.</strong> Baixe o HTML para guardar seus projetos fora deste navegador. Limpar os dados locais pode remover os sites salvos.</p></div>
+    <details class="cloud-section"><summary id="cloud-heading"><span>Projetos na nuvem</span><span class="coming-label">Em preparação <span aria-hidden="true">+</span></span></summary><div class="cloud-header"><div><p>A sincronização depende de uma conta e de disponibilidade do serviço. Seus projetos locais continuam neste navegador, mesmo quando a nuvem está indisponível.</p></div><div><button id="cloud-refresh" type="button">Consultar minha conta</button><button id="cloud-more" type="button" hidden>Carregar mais</button></div></div><p id="cloud-status" role="status" aria-live="polite">Clique em Consultar minha conta para verificar disponibilidade.</p><div id="cloud-projects" class="grid"></div></details>
+  </main>
+  <footer class="site-footer container"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">✦</span><span>Thiago<span class="brand-accent">IA</span></span></a><span>Continue criando, no seu ritmo.</span><nav aria-label="Links do rodapé"><a href="/editor.html">Editor</a><a href="/planos/">Planos</a><a href="/#criador">Criar site ↗</a></nav></footer>
+</body>
+</html>

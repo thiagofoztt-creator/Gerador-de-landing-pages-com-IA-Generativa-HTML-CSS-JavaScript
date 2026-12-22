@@ -3,8 +3,8 @@ import worker from "../worker/index.js";
 
 const BASE = "https://preview.example";
 
-describe("Catalogo publico de planos — sem checkout", () => {
-  it("devolve os tres planos e seus valores em centavos", async () => {
+describe("Catalogo publico de pacotes — checkout desativado sem configuracao", () => {
+  it("devolve os tres pacotes e seus valores em centavos", async () => {
     const response = await worker.fetch(new Request(BASE + "/api/plans"), {});
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
@@ -13,11 +13,26 @@ describe("Catalogo publico de planos — sem checkout", () => {
       status: "pre_lancamento",
       checkoutDisponivel: false,
       planos: [
-        { id: "inicial", name: "Inicial", monthlyPriceCents: 1990, monthlyCredits: 10 },
-        { id: "profissional", name: "Profissional", monthlyPriceCents: 4990, monthlyCredits: 40 },
-        { id: "agencia", name: "Agencia", monthlyPriceCents: 11990, monthlyCredits: 100 }
+        { id: "inicial", name: "Inicial", priceCents: 3000, credits: 10, creditValidityDays: 30, billingType: "one_time" },
+        { id: "profissional", name: "Profissional", priceCents: 6000, credits: 40, creditValidityDays: 30, billingType: "one_time" },
+        { id: "agencia", name: "Agencia", priceCents: 16000, credits: 100, creditValidityDays: 30, billingType: "one_time" }
       ]
     });
+
+  });
+
+  it("marca checkout disponível apenas com flag, D1 e os dois secrets", async () => {
+    const response = await worker.fetch(new Request(BASE + "/api/plans"), {
+      ENABLE_CHECKOUT: "true",
+      DB: {},
+      MP_ACCESS_TOKEN: "segredo-nao-retornado",
+      MP_WEBHOOK_SECRET: "assinatura-nao-retornada"
+    });
+    const data = await response.json();
+    expect(data.status).toBe("disponivel");
+    expect(data.checkoutDisponivel).toBe(true);
+    expect(data).not.toHaveProperty("MP_ACCESS_TOKEN");
+    expect(data).not.toHaveProperty("MP_WEBHOOK_SECRET");
   });
 
   it.each(["POST", "PUT", "PATCH", "DELETE"])(

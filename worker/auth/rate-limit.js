@@ -13,7 +13,9 @@ export async function checkAuthRateLimit(request, env, action) {
   const allowedActions = [
     "register",
     "login",
-    "forgot-password"
+    "forgot-password",
+    "checkout",
+    "admin"
   ];
 
   if (!allowedActions.includes(action)) {

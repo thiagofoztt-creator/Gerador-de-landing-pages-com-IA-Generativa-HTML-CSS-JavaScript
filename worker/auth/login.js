@@ -35,6 +35,7 @@ export async function loginUser(db, input) {
         u.id,
         u.email,
         u.display_name,
+        u.account_status,
         c.password_hash
       FROM users u
       JOIN user_credentials c ON c.user_id = u.id
@@ -49,6 +50,13 @@ export async function loginUser(db, input) {
       return {
         status: 401,
         error: "E-mail ou senha inválidos."
+      };
+    }
+
+    if (user.account_status === "blocked") {
+      return {
+        status: 403,
+        error: "Conta bloqueada. Entre em contato com o suporte."
       };
     }
 

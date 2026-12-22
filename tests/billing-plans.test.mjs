@@ -2,15 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { PLANOS, consultarPlano } from "../worker/billing/plans.js";
 
-test("catalogo de planos mensais tem valores em centavos", () => {
+test("catalogo de pacotes avulsos define preco, creditos e validade", () => {
   assert.deepEqual(
-    PLANOS.map(({ id, monthlyPriceCents, monthlyCredits }) => [
-      id, monthlyPriceCents, monthlyCredits
+    PLANOS.map(({ id, priceCents, credits, creditValidityDays }) => [
+      id, priceCents, credits, creditValidityDays
     ]),
     [
-      ["inicial", 1990, 10],
-      ["profissional", 4990, 40],
-      ["agencia", 11990, 100]
+      ["inicial", 3000, 10, 30],
+      ["profissional", 6000, 40, 30],
+      ["agencia", 16000, 100, 30]
     ]
   );
 });
@@ -20,7 +20,7 @@ test("planos nao permitem mutacao de precos na memoria", () => {
   for (const p of PLANOS) assert.equal(Object.isFrozen(p), true);
 });
 
-test("identificador desconhecido nao recebe assinatura", () => {
+test("identificador desconhecido nao recebe pacote", () => {
   assert.equal(consultarPlano("nao-existe"), null);
   assert.equal(consultarPlano(""), null);
 });
@@ -28,7 +28,7 @@ test("identificador desconhecido nao recebe assinatura", () => {
 test("metadados de pagamento nao sao inferidos do cliente", () => {
   const plano = consultarPlano("profissional");
   assert.deepEqual(
-    { id: plano.id, monthlyPriceCents: plano.monthlyPriceCents },
-    { id: "profissional", monthlyPriceCents: 4990 }
+    { id: plano.id, priceCents: plano.priceCents, credits: plano.credits },
+    { id: "profissional", priceCents: 6000, credits: 40 }
   );
 });

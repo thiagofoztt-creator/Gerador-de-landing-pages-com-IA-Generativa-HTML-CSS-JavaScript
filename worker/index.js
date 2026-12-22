@@ -1,16 +1,29 @@
 import { DurableObject } from "cloudflare:workers";
 import { registerUser } from "./auth/register.js";
 import { loginUser } from "./auth/login.js";
-import {getSession,revokeSession,readSessionCookie,clearSessionCookie} from "./auth/session.js";
+import { getSession, revokeSession, readSessionCookie, clearSessionCookie, createSession } from "./auth/session.js";
 import { checkAuthRateLimit } from "./auth/rate-limit.js";
 import { validateAuthTurnstile } from "./auth/turnstile.js";
+import { turnstileConfig, validTurnstileResult } from "./turnstile-config.js";
 import { PLANOS } from "./billing/plans.js";
+import { listarPlanos } from "./billing/plans.js";
+import {
+  consumeCredit,
+  confirmCredit,
+  createPaymentCheckout,
+  getBillingAccount,
+  getOrderForUser,
+  processPaymentNotification,
+  reconcilePayments,
+  refundCredit
+} from "./billing/payments.js";
 import { handleProjects } from "./projects/api.js";
-
-const MODELO = "gemini-2.5-flash";
-
-const GEMINI_URL =
-  `https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent`;
+import { isJsonContentType, readJsonBody } from "./http/json-body.js";
+import { generateGeminiContent } from "../services/geminiHttp.js";
+import { GEMINI_MODEL, GEMINI_FALLBACK_MODEL, geminiGenerationConfig } from "../services/geminiConfig.js";
+import { geminiErrorResponse, externalServiceError } from "../services/geminiErrors.js";
+import { handleAdminApi } from "./admin/api.js";
+import { recordGeminiUsage, recordWebhookDelivery } from "./admin/telemetry.js";
 
 function json(dados, status = 200) {
   return new Response(JSON.stringify(dados), {
@@ -23,10 +36,39 @@ function json(dados, status = 200) {
   });
 }
 
+function matchesBearerToken(request, expected) {
+  const authorization = request.headers.get("Authorization") || "";
+  const supplied = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!supplied || typeof expected !== "string" || !expected) return false;
+  let difference = supplied.length ^ expected.length;
+  const length = Math.max(supplied.length, expected.length);
+  for (let index = 0; index < length; index++) {
+    difference |= (supplied.charCodeAt(index) || 0) ^ (expected.charCodeAt(index) || 0);
+  }
+  return difference === 0;
+}
+
+async function authenticatedUser(db, request) {
+  const token = readSessionCookie(request);
+  if (!token) return null;
+  const session = await getSession(db, token);
+  if (!session) return null;
+  const user = await db.prepare(`
+    SELECT id, email, display_name, account_status
+    FROM users
+    WHERE id = ?
+    LIMIT 1
+  `).bind(session.user_id).first();
+  return user?.account_status === "blocked" ? null : user;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    if (url.pathname === "/api/admin" || url.pathname.startsWith("/api/admin/")) {
+      return handleAdminApi(request, env);
+    }
     
     // Projetos privados D1: recurso permanece desabilitado ate homologacao.
     if (url.pathname === "/api/projects" || url.pathname.startsWith("/api/projects/")) {
@@ -39,16 +81,159 @@ export default {
         return json({ erro: "Método não permitido." }, 405);
       }
 
+      const checkoutDisponivel = env.ENABLE_CHECKOUT === "true" &&
+        Boolean(env.DB && env.MP_ACCESS_TOKEN && env.MP_WEBHOOK_SECRET);
+      let planos;
+      try {
+        planos = await listarPlanos(env.DB);
+      } catch {
+        console.error("Falha ao carregar o catálogo comercial.");
+        return json({ erro: "Catálogo comercial temporariamente indisponível." }, 503);
+      }
       const response = json({
-        status: "pre_lancamento",
-        checkoutDisponivel: false,
-        planos: PLANOS
+        status: checkoutDisponivel ? "disponivel" : "pre_lancamento",
+        checkoutDisponivel,
+        planos
       });
 
       if (request.method === "HEAD") {
         return new Response(null, { status: 200, headers: response.headers });
       }
       return response;
+    }
+
+    if (url.pathname === "/api/billing/reconcile") {
+      if (request.method !== "POST") return json({ erro: "Método não permitido." }, 405);
+      if (env.ENABLE_BILLING_RECONCILIATION !== "true") {
+        return json({ erro: "Reconciliação administrativa desativada." }, 503);
+      }
+      if (!env.DB || !env.MP_ACCESS_TOKEN) {
+        return json({ erro: "Reconciliação indisponível." }, 503);
+      }
+      const origin = request.headers.get("Origin");
+      if (origin && origin !== url.origin) return json({ erro: "Origem não autorizada." }, 403);
+      if (!matchesBearerToken(request, env.BILLING_RECONCILIATION_SECRET)) {
+        return json({ erro: "Credencial administrativa inválida." }, 401);
+      }
+      try {
+        const result = await reconcilePayments({ db: env.DB, env });
+        return json({
+          checked: result.checked,
+          updated: result.updated,
+          failed: result.failed
+        }, result.status);
+      } catch {
+        console.error("Falha interna na reconciliação de pagamentos.");
+        return json({ erro: "Reconciliação temporariamente indisponível." }, 503);
+      }
+    }
+
+    if (url.pathname === "/api/billing/webhook") {
+      if (request.method !== "POST") return json({ erro: "Método não permitido." }, 405);
+      let result;
+      try {
+        result = await processPaymentNotification({ request, env, db: env.DB });
+      } catch (error) {
+        console.error("Falha interna no processamento do webhook:", error?.name || "erro");
+        result = { status: 503 };
+      }
+      await recordWebhookDelivery(env.DB, request, result.status);
+      return result.status === 200
+        ? json({ recebido: true })
+        : json({ erro: "Notificação de pagamento inválida ou indisponível." }, result.status);
+    }
+
+    if (url.pathname === "/api/billing/checkout") {
+      if (request.method !== "POST") return json({ erro: "Método não permitido." }, 405);
+      if (request.headers.get("Origin") !== url.origin) {
+        return json({ erro: "Origem não autorizada." }, 403);
+      }
+      if (env.ENABLE_CHECKOUT !== "true") {
+        return json({ erro: "As compras ainda não estão disponíveis." }, 503);
+      }
+      if (!env.DB) return json({ erro: "Banco de pagamentos indisponível." }, 503);
+      const limit = await checkAuthRateLimit(request, env, "checkout");
+      if (!limit.allowed) return json({ erro: limit.error }, limit.status);
+      if (!isJsonContentType(request)) return json({ erro: "JSON obrigatório." }, 415);
+
+      let body;
+      try {
+        body = await readJsonBody(request);
+      } catch {
+        return json({ erro: "JSON inválido." }, 400);
+      }
+      let user;
+      try {
+        user = await authenticatedUser(env.DB, request);
+      } catch {
+        console.error("Falha ao consultar conta para checkout.");
+        return json({ erro: "Não foi possível validar sua conta." }, 503);
+      }
+      if (!user) return json({ erro: "Entre na sua conta para continuar." }, 401);
+
+      try {
+        const result = await createPaymentCheckout({
+          db: env.DB,
+          env,
+          origin: url.origin,
+          user: { id: user.id, email: user.email },
+          planId: body?.planId
+        });
+        return json(result.body, result.status);
+      } catch {
+        console.error("Falha interna ao criar checkout.");
+        return json({ erro: "Não foi possível iniciar o pagamento." }, 503);
+      }
+    }
+
+    if (url.pathname === "/api/billing/account" || url.pathname === "/api/billing/history") {
+      if (request.method !== "GET") return json({ erro: "Método não permitido." }, 405);
+      if (!env.DB) return json({ erro: "Conta de pagamentos indisponível." }, 503);
+      try {
+        const user = await authenticatedUser(env.DB, request);
+        if (!user) return json({ erro: "Sessão não autenticada." }, 401);
+        const account = await getBillingAccount(env.DB, user.id);
+        const orderId = url.searchParams.get("order");
+        const order = orderId ? await getOrderForUser(env.DB, orderId, user.id) : null;
+        const serializeOrder = value => value ? {
+          id: value.id,
+          planId: value.plan_id,
+          planName: PLANOS.find(plan => plan.id === value.plan_id)?.name || "Pacote",
+          amountCents: value.amount_cents,
+          credits: value.credits,
+          status: value.refunded_amount_cents > 0 &&
+            value.refunded_amount_cents < value.amount_cents &&
+            value.provider_status === "approved"
+            ? "partial_refund_review"
+            : value.provider_status,
+          providerStatus: value.provider_status,
+          statusDetail: value.provider_status_detail,
+          createdAt: value.created_at,
+          approvedAt: value.approved_at,
+          creditExpiresAt: value.credit_expires_at,
+          refundedAmountCents: value.refunded_amount_cents,
+          reviewRequired: Boolean(value.review_required)
+        } : null;
+        return json({
+          creditsAvailable: account.creditsAvailable,
+          orders: account.orders.map(serializeOrder),
+          creditMovements: account.creditMovements.map(movement => ({
+            id: movement.id,
+            orderId: movement.order_id,
+            creditId: movement.credit_id,
+            planId: movement.plan_id,
+            planName: PLANOS.find(plan => plan.id === movement.plan_id)?.name || "Pacote",
+            type: movement.movement_type,
+            reason: movement.reason,
+            occurredAt: movement.occurred_at,
+            expiresAt: movement.expires_at
+          })),
+          order: serializeOrder(order)
+        });
+      } catch {
+        console.error("Falha ao consultar conta de pagamentos.");
+        return json({ erro: "Não foi possível consultar sua conta." }, 503);
+      }
     }
 
     // Autenticação de usuários
@@ -77,31 +262,17 @@ export default {
         return json({ erro: limit.error }, limit.status);
       }
 
-      const type = request.headers.get("content-type") || "";
-
-      if (!type.toLowerCase().includes("application/json")) {
+      if (!isJsonContentType(request)) {
         return json({ erro: "JSON obrigatório." }, 415);
       }
 
-      const length = Number(
-        request.headers.get("content-length") || 0
-      );
-
-      if (length > 4096) {
-        return json({ erro: "Requisição muito grande." }, 413);
-      }
-
       let body;
-
       try {
-        const bodyText = await request.text();
-
-        if (bodyText.length > 4096) {
+        body = await readJsonBody(request);
+      } catch (error) {
+        if (error.status === 413) {
           return json({ erro: "Requisição muito grande." }, 413);
         }
-
-        body = JSON.parse(bodyText);
-      } catch {
         return json({ erro: "JSON inválido." }, 400);
       }
 
@@ -161,7 +332,7 @@ export default {
         }
 
         const usuario = await env.DB.prepare(`
-          SELECT id, email, display_name
+          SELECT id, email, display_name, account_status
           FROM users
           WHERE id = ?
           LIMIT 1
@@ -171,6 +342,9 @@ export default {
           return json({
             erro: "Usuário não encontrado."
           }, 401);
+        }
+        if (usuario.account_status === "blocked") {
+          return json({ erro: "Conta bloqueada ou indisponível." }, 403);
         }
 
         return json({
@@ -277,7 +451,7 @@ export default {
         return json({ erro: "Método não permitido." }, 405);
       }
 
-      if (env.ENABLE_AUTH_REGISTRATION !== "true") {
+      if (env.ENABLE_AUTH_REGISTRATION !== "true" && env.ENABLE_CHECKOUT !== "true") {
         return json({ erro: "Cadastro ainda não disponível." }, 503);
       }
 
@@ -300,29 +474,17 @@ export default {
         return json({ erro: limit.error }, limit.status);
       }
 
-      const type = request.headers.get("content-type") || "";
-      if (!type.toLowerCase().includes("application/json")) {
+      if (!isJsonContentType(request)) {
         return json({ erro: "JSON obrigatório." }, 415);
-      }
-
-      const length = Number(
-        request.headers.get("content-length") || 0
-      );
-
-      if (length > 4096) {
-        return json({ erro: "Requisição muito grande." }, 413);
-      }
-
-      const bodyText = await request.text();
-
-      if (bodyText.length > 4096) {
-        return json({ erro: "Requisição muito grande." }, 413);
       }
 
       let body;
       try {
-        body = JSON.parse(bodyText);
-      } catch {
+        body = await readJsonBody(request);
+      } catch (error) {
+        if (error.status === 413) {
+          return json({ erro: "Requisição muito grande." }, 413);
+        }
         return json({ erro: "JSON inválido." }, 400);
       }
 
@@ -341,12 +503,16 @@ export default {
 
       const result = await registerUser(env.DB, body);
 
-      return json(
-        result.user
-          ? { usuario: result.user }
-          : { erro: result.error },
-        result.status
-      );
+      if (!result.user) return json({ erro: result.error }, result.status);
+      try {
+        const session = await createSession(env.DB, result.user.id);
+        const response = json({ usuario: result.user }, result.status);
+        response.headers.set("Set-Cookie", session.cookie);
+        return response;
+      } catch {
+        console.error("Falha ao iniciar sessão após cadastro.");
+        return json({ erro: "Conta criada, mas não foi possível iniciar a sessão. Entre com seus dados." }, 503);
+      }
     }
 
     // Permitir somente POST /gerar
@@ -385,32 +551,28 @@ export default {
     let contador = null;
     let reservaId = null;
     let reservaConfirmada = false;
+    let creditId = null;
+    let creditUserId = null;
+    let creditReservationId = null;
+    let creditSource = "purchase";
+    let creditConfirmed = false;
+    let service = 'turnstile';
+    let geminiTelemetryRecorded = false;
+    let geminiTelemetryModel = GEMINI_MODEL;
+    let geminiTelemetryStatus = 502;
 
     try {
-      const tipo = request.headers.get("content-type") || "";
-
-      if (!tipo.toLowerCase().includes("application/json")) {
+      if (!isJsonContentType(request)) {
         return json({ erro: "Envie um JSON válido." }, 415);
-      }
-      const tamanho = Number(
-        request.headers.get("content-length") || 0
-      );
-
-      if (tamanho > 4096) {
-        return json({ erro: "Solicitação muito grande." }, 413);
-      }
-
-      const corpoTexto = await request.text();
-
-      if (corpoTexto.length > 4096) {
-        return json({ erro: "Solicitação muito grande." }, 413);
       }
 
       let corpo;
-
       try {
-        corpo = JSON.parse(corpoTexto);
-      } catch {
+        corpo = await readJsonBody(request);
+      } catch (error) {
+        if (error.status === 413) {
+          return json({ erro: "Solicitação muito grande." }, 413);
+        }
         return json({ erro: "JSON inválido." }, 400);
       }
 
@@ -424,6 +586,18 @@ export default {
         return json({
           erro: "A descrição deve conter entre 5 e 500 caracteres."
         }, 400);
+      }
+
+      if (env.ENABLE_CHECKOUT === "true") {
+        if (!env.DB) return json({ erro: "Conta de créditos indisponível." }, 503);
+        let user;
+        try {
+          user = await authenticatedUser(env.DB, request);
+        } catch {
+          return json({ erro: "Não foi possível validar sua conta." }, 503);
+        }
+        if (!user) return json({ erro: "Entre na sua conta para usar seus créditos." }, 401);
+        creditUserId = user.id;
       }
       
       // Controle de requisições à API Gemini
@@ -458,7 +632,8 @@ export default {
         }, 403);
       }
 
-      if (!env.TURNSTILE_SECRET_KEY) {
+      const turnstile = turnstileConfig(env, url.hostname);
+      if (!turnstile.secret) {
         console.error("Turnstile não configurado.");
 
         return json({
@@ -474,7 +649,7 @@ export default {
             "Content-Type": "application/json"
           },
           body: JSON.stringify({
-            secret: env.TURNSTILE_SECRET_KEY,
+            secret: turnstile.secret,
             response: turnstileToken,
             remoteip:
               request.headers.get("CF-Connecting-IP") || undefined
@@ -492,8 +667,7 @@ export default {
       const resultadoTurnstile = await verificacao.json();
 
       if (
-        resultadoTurnstile.success !== true ||
-        resultadoTurnstile.hostname !== url.hostname
+        !validTurnstileResult(resultadoTurnstile, { hostname: url.hostname, testMode: turnstile.testMode })
       ) {
         return json({
           erro: "Verificação de segurança inválida ou expirada."
@@ -525,6 +699,16 @@ export default {
         return json({
           erro: "Limite diário de 50 gerações atingido."
         }, 429);
+      }
+
+      if (creditUserId) {
+        const credit = await consumeCredit(env.DB, creditUserId);
+        if (!credit) {
+          return json({ erro: "Você não tem créditos disponíveis. Escolha um pacote para continuar." }, 402);
+        }
+        creditId = credit.id;
+        creditReservationId = credit.reservationId;
+        creditSource = credit.source;
       }
 
       console.log(
@@ -592,68 +776,69 @@ ${descricao.trim()}
 `;
 
 
-      const resposta = await fetch(GEMINI_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": env.GEMINI_API_KEY
-        },
-        body: JSON.stringify({
-          contents: [
-            {
-              role: "user",
-              parts: [{ text: prompt }]
-            }
-          ],
-         
-generationConfig: {
-  temperature: 0.6,
-  maxOutputTokens: 65536,
-  thinkingConfig: {
-    thinkingBudget: 0
-  }
-}
-        }),
-        signal: AbortSignal.timeout(60000)
+      service = 'gemini';
+      const { response: resposta, modelUsed, usedFallback } = await generateGeminiContent({
+        apiKey: env.GEMINI_API_KEY.trim(),
+        model: GEMINI_MODEL,
+        fallbackModel: GEMINI_FALLBACK_MODEL,
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: model => geminiGenerationConfig(model, 65536)
       });
+      geminiTelemetryModel = modelUsed || GEMINI_MODEL;
+      geminiTelemetryStatus = resposta.status;
+      const logGeminiTelemetry = async (inputTokens = null, outputTokens = null) => {
+        if (geminiTelemetryRecorded) return;
+        geminiTelemetryRecorded = true;
+        await recordGeminiUsage(env.DB, {
+          userId: creditUserId,
+          model: modelUsed,
+          inputTokens,
+          outputTokens,
+          httpStatus: resposta.status
+        });
+      };
+      if (usedFallback) console.log('Modelo Gemini alternativo utilizado:', modelUsed);
 
       if (!resposta.ok) {
-        if (resposta.status === 429) {
-          return json({
-            erro: "Limite do Gemini atingido."
-          }, 429);
-        }
-
-        
-const erroGemini = await resposta.json().catch(() => null);
-
-console.error("Gemini HTTP:", resposta.status);
-console.error(
-  "Gemini error status:",
-  erroGemini?.error?.status || "Não informado"
-);
-
-
-        return json({
-          erro: "Falha na comunicação com a IA."
-        }, 502);
+        const payload = await resposta.json().catch(() => null);
+        await logGeminiTelemetry(
+          payload?.usageMetadata?.promptTokenCount ?? payload?.usageMetadata?.inputTokenCount,
+          payload?.usageMetadata?.candidatesTokenCount ?? payload?.usageMetadata?.outputTokenCount
+        );
+        const { status, ...body } = geminiErrorResponse(resposta.status, payload);
+        console.error('Falha Gemini:', resposta.status, body.codigo);
+        return json(body, status);
       }
 
-      const dados = await resposta.json();
+      let dados;
+      try { dados = await resposta.json(); }
+      catch {
+        await logGeminiTelemetry();
+        return json({ erro: 'A IA enviou uma resposta inválida.' }, 502);
+      }
+      await logGeminiTelemetry(
+        dados?.usageMetadata?.promptTokenCount ?? dados?.usageMetadata?.inputTokenCount,
+        dados?.usageMetadata?.candidatesTokenCount ?? dados?.usageMetadata?.outputTokenCount
+      );
       
-const motivo = dados.candidates?.[0]?.finishReason;
+const motivo = dados?.candidates?.[0]?.finishReason;
 
 console.log("Gemini finishReason:", motivo);
 console.log(
   "Tokens gerados:",
-  dados.usageMetadata?.candidatesTokenCount
+  dados?.usageMetadata?.candidatesTokenCount
 );
 
+      if (motivo && motivo !== "STOP") {
+        return json({
+          erro: "A IA não retornou HTML completo."
+        }, 502);
+      }
 
-      let codigo = (
-        dados.candidates?.[0]?.content?.parts || []
-      )
-        .map(parte => parte.text || "")
+      const partes = dados?.candidates?.[0]?.content?.parts;
+      let codigo = (Array.isArray(partes) ? partes : [])
+        .filter(parte => parte && !parte.thought && typeof parte.text === "string")
+        .map(parte => parte.text)
         .join("")
         .trim();
 
@@ -678,6 +863,9 @@ console.log(
         }
       }
 
+      if (codigo.endsWith("```")) {
+        codigo = codigo.slice(0, -3).trim();
+      }
       
       // Validar se o Gemini retornou HTML completo
       if (
@@ -701,18 +889,41 @@ console.log(
       }
 
       reservaConfirmada = true;
+      if (creditId && creditReservationId && creditUserId) {
+        const confirmed = await confirmCredit(
+          env.DB, creditId, creditReservationId, creditUserId, undefined, creditSource
+        );
+        if (!confirmed) throw new Error("Falha ao confirmar o crédito utilizado.");
+      }
+      creditConfirmed = true;
 
       // Retornar a pagina gerada.
       return json({ codigo });
 
     } catch (erro) {
-      console.error("Erro na geração:", erro.message);
-
+      if (service === "gemini" && !geminiTelemetryRecorded) {
+        geminiTelemetryRecorded = true;
+        await recordGeminiUsage(env.DB, {
+          userId: creditUserId,
+          model: geminiTelemetryModel,
+          httpStatus: geminiTelemetryStatus
+        });
+      }
+      const { status, ...body } = externalServiceError(erro, service);
+      console.error('Erro na geração:', body.codigo);
+      if (body.codigo !== 'GENERATION_FAILED') return json(body, status);
       return json({
         erro: "Não foi possível gerar a página."
       }, 500);
 
     } finally {
+      if (creditId && creditUserId && !creditConfirmed) {
+        try {
+          await refundCredit(env.DB, creditId, creditReservationId, creditUserId, creditSource);
+        } catch (erroCredito) {
+          console.error("Falha ao devolver crédito após erro de geração:", erroCredito?.name || "erro");
+        }
+      }
       // Cancelar reservas que nao foram confirmadas.
       if (contador && reservaId && !reservaConfirmada) {
         try {

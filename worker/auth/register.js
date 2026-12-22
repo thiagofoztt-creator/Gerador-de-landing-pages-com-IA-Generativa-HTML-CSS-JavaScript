@@ -55,10 +55,10 @@ export async function registerUser(db, input) {
 
   const id = crypto.randomUUID();
 
-  const { password_hash, password_algorithm } =
-    await hashPassword(password);
-
   try {
+    const { password_hash, password_algorithm } =
+      await hashPassword(password);
+
     await db.batch([
       db.prepare(`
         INSERT INTO users (id, email, display_name)

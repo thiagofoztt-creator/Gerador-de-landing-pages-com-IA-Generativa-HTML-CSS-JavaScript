@@ -5,31 +5,35 @@ on:
     branches:
       - desenvolvimento-sites-v2
     paths:
-      - "worker/auth/**"
-      - "worker/billing/**"
-      - "tests/fixtures/billing_schema.sql"
-      - "tests/fixtures/billing_cycle_test.sql"
-      - "tests/billing-plans.test.mjs"
-      - "tests/fixtures/auth_schema.sql"
-      - "tests/fixtures/auth_sessions_test.sql"
-      - "tests/wrangler.d1-test.jsonc"
+      - "worker/**"
+      - "services/**"
+      - "scripts/**"
+      - "tests/**"
+      - "public/**"
+      - "migrations/**"
+      - "wrangler.local.jsonc"
+      - "server.js"
+      - "env.js"
+      - "iaService.js"
       - "package.json"
-      - "bun.lock"
+      - "package-lock.json"
       - ".github/workflows/test-auth-d1.yml"
   pull_request:
     branches:
       - desenvolvimento-sites-v2
     paths:
-      - "worker/auth/**"
-      - "worker/billing/**"
-      - "tests/fixtures/billing_schema.sql"
-      - "tests/fixtures/billing_cycle_test.sql"
-      - "tests/billing-plans.test.mjs"
-      - "tests/fixtures/auth_schema.sql"
-      - "tests/fixtures/auth_sessions_test.sql"
-      - "tests/wrangler.d1-test.jsonc"
+      - "worker/**"
+      - "services/**"
+      - "scripts/**"
+      - "tests/**"
+      - "public/**"
+      - "migrations/**"
+      - "wrangler.local.jsonc"
+      - "server.js"
+      - "env.js"
+      - "iaService.js"
       - "package.json"
-      - "bun.lock"
+      - "package-lock.json"
       - ".github/workflows/test-auth-d1.yml"
   workflow_dispatch:
 
@@ -49,20 +53,13 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "24"
-
-      - name: Configurar Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          bun-version: "1.4.4"
+          cache: npm
 
       - name: Instalar dependencias travadas
-        run: bun install --frozen-lockfile --ignore-scripts
+        run: npm ci --ignore-scripts
 
-      - name: Executar testes unitarios de login e sessao
-        run: node --test worker/auth/*.test.mjs
-
-      - name: Executar testes unitarios do catalogo de planos
-        run: node --test tests/billing-plans.test.mjs
+      - name: Executar testes unitarios
+        run: npm run test:unit
 
       - name: Identificar commit e Wrangler
         run: |
@@ -145,53 +142,63 @@ jobs:
           console.log('D1 local: revogacao isolada e chaves estrangeiras aprovadas.');
           NODE
 
-      - name: Preparar planos e creditos no D1 descartavel
+      - name: Aplicar migrations comerciais apenas ao D1 local descartavel
         run: |
           ./node_modules/.bin/wrangler d1 execute auth-ci-local \
             --config tests/wrangler.d1-test.jsonc \
             --local \
             --persist-to .wrangler/auth-ci \
-            --file tests/fixtures/billing_schema.sql
+            --file migrations/production/0001_billing_auth.sql
 
+          ./node_modules/.bin/wrangler d1 execute auth-ci-local \
+            --config tests/wrangler.d1-test.jsonc \
+            --local \
+            --persist-to .wrangler/auth-ci \
+            --file migrations/production/0002_billing_lifecycle.sql
+
+      - name: Seed pedidos e creditos ficticios
+        run: |
           ./node_modules/.bin/wrangler d1 execute auth-ci-local \
             --config tests/wrangler.d1-test.jsonc \
             --local \
             --persist-to .wrangler/auth-ci \
             --file tests/fixtures/billing_cycle_test.sql
 
-      - name: Validar planos creditos e isolamento entre clientes
+      - name: Validar pedidos, creditos e isolamento entre clientes
         run: |
           ./node_modules/.bin/wrangler d1 execute auth-ci-local \
             --config tests/wrangler.d1-test.jsonc \
             --local \
             --persist-to .wrangler/auth-ci \
             --command "SELECT
-              (SELECT COUNT(*) FROM billing_plans) AS planos,
-              (SELECT COUNT(*) FROM billing_subscriptions WHERE status='active') AS assinaturas,
-              (SELECT credits_used FROM billing_credit_periods WHERE id='billing-ci-period-1') AS usados_a,
-              (SELECT credits_reserved FROM billing_credit_periods WHERE id='billing-ci-period-1') AS reservados_a,
-              (SELECT credits_total - credits_used - credits_reserved FROM billing_credit_periods WHERE id='billing-ci-period-1') AS saldo_a,
-              (SELECT credits_used FROM billing_credit_periods WHERE id='billing-ci-period-2') AS usados_b,
-              (SELECT credits_total FROM billing_credit_periods WHERE id='billing-ci-period-2') AS total_b,
+              (SELECT COUNT(*) FROM payment_orders) AS pedidos,
+              (SELECT COUNT(*) FROM user_credits WHERE order_id='billing-ci-order-1') AS creditos_a,
+              (SELECT COUNT(*) FROM user_credits WHERE order_id='billing-ci-order-2') AS creditos_b,
+              (SELECT COUNT(*) FROM user_credits WHERE order_id='billing-ci-order-1' AND consumed_at IS NOT NULL) AS usados_a,
+              (SELECT COUNT(*) FROM user_credits WHERE user_id='usuario-ci-001' AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP) AS saldo_a,
+              (SELECT COUNT(*) FROM user_credits WHERE user_id='billing-ci-user' AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP) AS saldo_b,
+              (SELECT COUNT(*) FROM credit_movements WHERE order_id='billing-ci-order-1' AND movement_type='granted') AS creditos_concedidos,
+              (SELECT COUNT(*) FROM credit_movements WHERE order_id='billing-ci-order-1' AND movement_type='consumed') AS creditos_consumidos,
               (SELECT COUNT(*) FROM pragma_foreign_key_check) AS violacoes;" \
-            --json > resultado-creditos.json
+            --json > resultado-cobrancas.json
 
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           import assert from 'node:assert/strict';
-          const data = JSON.parse(fs.readFileSync('resultado-creditos.json', 'utf8'));
+          const data = JSON.parse(fs.readFileSync('resultado-cobrancas.json', 'utf8'));
           const result = data.flatMap(item => item.results ?? []);
           assert.equal(result.length, 1);
           const r = result[0];
-          assert.equal(r.planos, 3);
-          assert.equal(r.assinaturas, 2);
+          assert.equal(r.pedidos, 2);
+          assert.equal(r.creditos_a, 10);
+          assert.equal(r.creditos_b, 40);
           assert.equal(r.usados_a, 1);
-          assert.equal(r.reservados_a, 0);
           assert.equal(r.saldo_a, 9);
-          assert.equal(r.usados_b, 0);
-          assert.equal(r.total_b, 40);
+          assert.equal(r.saldo_b, 40);
+          assert.equal(r.creditos_concedidos, 10);
+          assert.equal(r.creditos_consumidos, 1);
           assert.equal(r.violacoes, 0);
-          console.log('D1 local: planos, limites e isolamento aprovados.');
+          console.log('D1 local: pedidos, creditos, ledger e isolamento aprovados.');
           NODE
 
       - name: Conferir integridade SQLite

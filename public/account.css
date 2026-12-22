@@ -1,0 +1,41 @@
+.account-shell { min-height: calc(100vh - 76px); display: grid; place-items: center; padding: 48px 20px; }
+.account-card { width: min(100%, 460px); padding: 34px; border: 1px solid #b6a0d42b; border-radius: 14px; background: linear-gradient(150deg, #18131f, #111017); }
+.account-card h1 { margin: 10px 0; font-size: clamp(30px, 6vw, 42px); font-weight: 500; letter-spacing: -.045em; }
+.account-description, .account-switch { color: #a39aaf; font-size: 13px; line-height: 1.8; }
+#account-form { display: grid; gap: 10px; margin-top: 24px; }
+#account-form label { margin-top: 7px; color: #d7cde0; font-size: 13px; }
+#account-form input { width: 100%; padding: 12px 13px; border: 1px solid #b6a0d43a; border-radius: 7px; background: #0c0b11; color: #f5f0fa; font: inherit; }
+#account-form input:focus { outline: 2px solid #a477ee; outline-offset: 2px; }
+#account-form .button { width: 100%; margin-top: 12px; }
+.account-status { min-height: 24px; color: #e4d7f0; font-size: 13px; line-height: 1.6; }
+.account-switch a { color: #c6a9f5; }
+.account-switch a:focus-visible { outline: 2px solid #a477ee; outline-offset: 3px; }
+.billing-dashboard { width: min(100%, 1120px); padding: 32px; border: 1px solid #b6a0d42b; border-radius: 14px; background: linear-gradient(150deg, #18131f, #111017); }
+.billing-dashboard-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.billing-dashboard h1 { margin: 8px 0; font-size: clamp(30px, 5vw, 42px); font-weight: 500; letter-spacing: -.045em; }
+.billing-dashboard h2 { margin: 0 0 16px; font-size: 20px; font-weight: 500; }
+.credit-summary { margin: 22px 0; padding: 20px; border: 1px solid #b6a0d43a; border-radius: 10px; background: #0c0b11; }
+.credit-summary p { margin: 7px 0 0; color: #a39aaf; font-size: 13px; }
+.credit-summary p strong { color: #f5f0fa; font-size: 28px; }
+.billing-section { margin: 28px 0; }
+.billing-table-wrap { overflow-x: auto; border: 1px solid #b6a0d42b; border-radius: 9px; }
+.billing-dashboard table { width: 100%; border-collapse: collapse; min-width: 720px; text-align: left; }
+.billing-dashboard th, .billing-dashboard td { padding: 12px; border-bottom: 1px solid #b6a0d426; font-size: 13px; }
+.billing-dashboard th { color: #c6a9f5; font-weight: 600; }
+.billing-dashboard td { color: #e4d7f0; overflow-wrap: anywhere; }
+.billing-dashboard tbody tr:last-child td { border-bottom: 0; }
+.billing-dashboard [data-payment-status="refunded"],
+.billing-dashboard [data-payment-status="charged_back"],
+.billing-dashboard [data-payment-status="cancelled"],
+.billing-dashboard [data-payment-status="rejected"],
+.billing-dashboard [data-payment-status="partial_refund_review"] { color: #ffb4a8; }
+.credit-movements { display: grid; gap: 8px; padding: 0; list-style: none; }
+.credit-movements li { display: grid; grid-template-columns: minmax(150px, 1fr) repeat(3, minmax(0, 1fr)); gap: 12px; padding: 12px; border: 1px solid #b6a0d426; border-radius: 8px; color: #e4d7f0; font-size: 13px; }
+.billing-dashboard .button { margin-top: 8px; }
+[hidden] { display: none !important; }
+@media (max-width: 520px) { .account-card { padding: 26px 21px; } }
+@media (max-width: 640px) {
+  .billing-dashboard { padding: 22px 16px; }
+  .billing-dashboard-header { align-items: center; }
+  .credit-movements li { grid-template-columns: 1fr; gap: 5px; }
+}

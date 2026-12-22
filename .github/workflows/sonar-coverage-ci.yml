@@ -1,0 +1,140 @@
+name: Testes e análise SonarQube Cloud
+
+# No plano Free a analise remota deve usar main ou PR para main.
+# A branch de homologacao nunca e publicada por este workflow.
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  quality:
+    name: Testes, cobertura e Quality Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Validar branch da execucao manual
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Use o PR para main para analisar a versao candidata, sem merge."
+            exit 1
+          fi
+
+      - name: Checkout com historico para analise de PR
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Instalar dependencias do projeto
+        id: install
+        run: npm ci --ignore-scripts
+
+      - name: Executar verificacao, testes unitarios e de integracao
+        id: tests
+        run: npm test
+
+      - name: Instalar Chromium para E2E local
+        if: steps.tests.outcome == 'success'
+        run: ./node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Executar E2E no Worker e D1 descartaveis
+        id: e2e
+        if: steps.tests.outcome == 'success'
+        run: npm run test:e2e
+
+      - name: Auditar dependencias de producao e desenvolvimento
+        id: audit
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm audit --audit-level=low
+
+      - name: Gerar e validar os dois relatorios de cobertura
+        id: coverage
+        if: ${{ !cancelled() && steps.tests.outcome == 'success' }}
+        shell: bash
+        run: |
+          rm -f coverage/lcov.info coverage/coverage-summary.json \
+            coverage/admin-ui/lcov.info coverage/admin-ui/coverage-summary.json
+          set +e
+          npm run test:coverage
+          coverage_status=$?
+          set -e
+          echo "status=${coverage_status}" >> "$GITHUB_OUTPUT"
+          if node scripts/verify-coverage-reports.mjs; then
+            echo "report_valid=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "report_valid=false" >> "$GITHUB_OUTPUT"
+            echo "::error::LCOV principal ou administrativo ausente, incompleto ou com escopo invalido."
+          fi
+          if [ "$coverage_status" -ne 0 ]; then
+            echo "::error::Os limites de cobertura ou a execucao das suites falharam."
+          fi
+
+      - name: Verificar segredo de analise sem revelar valor
+        id: sonar-token
+        if: ${{ !cancelled() && steps.tests.outcome == 'success' && steps.coverage.outputs.report_valid == 'true' }}
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        shell: bash
+        run: |
+          if [ -z "$SONAR_TOKEN" ]; then
+            echo "::error::SONAR_TOKEN nao encontrado nos segredos do repositorio."
+            exit 1
+          fi
+          echo "SONAR_TOKEN configurado."
+
+      - name: Enviar analise ao SonarQube Cloud
+        id: sonar
+        if: ${{ !cancelled() && steps.tests.outcome == 'success' && steps.coverage.outputs.report_valid == 'true' && steps.sonar-token.outcome == 'success' }}
+        uses: SonarSource/sonarqube-scan-action@d209202bc7d53ff1cc128f7f907dac145c9d6ae9 # v8.3.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: -Dsonar.qualitygate.wait=true
+
+      - name: Reprovar separadamente testes, cobertura, E2E, auditoria ou Quality Gate
+        if: always()
+        shell: bash
+        run: |
+          failed=0
+          if [ "${{ steps.tests.outcome }}" != "success" ]; then
+            echo "::error::Testes unitarios/integracao falharam ou nao foram executados."
+            failed=1
+          fi
+          if [ "${{ steps.e2e.outcome }}" != "success" ]; then
+            echo "::error::E2E real falhou ou nao foi executado."
+            failed=1
+          fi
+          if [ "${{ steps.audit.outcome }}" != "success" ]; then
+            echo "::error::Auditoria de dependencias falhou ou nao foi executada."
+            failed=1
+          fi
+          if [ "${{ steps.coverage.outputs.status }}" != "0" ]; then
+            echo "::error::Limites obrigatorios de cobertura nao foram aprovados."
+            failed=1
+          fi
+          if [ "${{ steps.coverage.outputs.report_valid }}" != "true" ]; then
+            echo "::error::Os dois relatorios LCOV validos nao foram produzidos."
+            failed=1
+          fi
+          if [ "${{ steps.sonar.outcome }}" != "success" ]; then
+            echo "::error::Analise Sonar ou Quality Gate nao foi aprovado."
+            failed=1
+          fi
+          exit "$failed"

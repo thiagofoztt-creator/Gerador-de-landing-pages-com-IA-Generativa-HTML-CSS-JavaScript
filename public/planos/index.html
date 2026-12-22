@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Escolha um pacote de créditos para criar landing pages com o Thiago IA.">
+  <meta name="robots" content="noindex, follow">
+  <meta name="theme-color" content="#09090f">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <title>Planos e preços — Thiago IA</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/planos/planos.css">
+</head>
+<body>
+  <header class="site-header">
+    <nav class="nav container" aria-label="Navegação principal">
+      <a class="brand" href="/" aria-label="Thiago IA, página inicial"><span class="brand-mark" aria-hidden="true">✦</span><span>Thiago<span class="brand-accent">IA</span></span></a>
+      <div class="nav-links"><a href="/">Início</a><a href="/#criador">Criar site</a><a href="/projetos.html">Projetos</a><a href="/conta.html">Conta</a><a href="/planos/" aria-current="page">Pacotes</a></div>
+      <a class="nav-action" href="/#criador">Experimentar o gerador</a>
+    </nav>
+  </header>
+  <main>
+    <section class="container pricing-intro">
+      <p class="eyebrow">✧ Pacotes de créditos</p>
+      <h1>Planos para cada <span class="gradient-text">nova ideia.</span></h1>
+      <p>Os pacotes são compras únicas; os valores e créditos são carregados do catálogo oficial do sistema.</p>
+      <p class="launch-notice" id="checkout-status" role="status"><strong>Checkout desativado para homologação.</strong> Os meios disponíveis (Pix, QR Code, cartão e parcelamento) dependem da conta Mercado Pago e ainda precisam de validação em sandbox. Os créditos expiram 30 dias após a aprovação.</p>
+    </section>
+    <section class="container pricing-grid" aria-label="Pacotes de créditos">
+      <article class="pricing-card" data-plan-card="inicial" aria-labelledby="plano-inicial">
+        <p class="tag">Para começar</p>
+        <h2 id="plano-inicial" data-plan-name="inicial">Inicial</h2>
+        <p class="description">Para ideias e projetos pontuais.</p>
+        <p class="amount"><span>R$</span> <span id="plan-inicial-price">Carregando…</span> <small id="plan-inicial-billing">compra única</small></p>
+        <p class="credits"><strong id="plan-inicial-credits">—</strong> créditos · validade de <span id="plan-inicial-validity">—</span> dias</p>
+        <ul><li>Criação com IA Gemini</li><li>Pré-visualização segura</li><li>Edição básica de páginas</li><li>Download em HTML</li></ul>
+        <button class="button button-primary package-buy" type="button" data-plan-id="inicial" disabled>Compras em preparação</button>
+      </article>
+      <article class="pricing-card featured" data-plan-card="profissional" aria-labelledby="plano-profissional">
+        <p class="tag">Para criar mais</p>
+        <h2 id="plano-profissional" data-plan-name="profissional">Profissional</h2>
+        <p class="description">Mais espaço para testar e ajustar páginas.</p>
+        <p class="amount"><span>R$</span> <span id="plan-profissional-price">Carregando…</span> <small id="plan-profissional-billing">compra única</small></p>
+        <p class="credits"><strong id="plan-profissional-credits">—</strong> créditos · validade de <span id="plan-profissional-validity">—</span> dias</p>
+        <ul><li>Recursos do Inicial</li><li>Mais créditos por pacote</li><li>Editor visual básico</li><li>Exportação do HTML</li></ul>
+        <button class="button button-primary package-buy" type="button" data-plan-id="profissional" disabled>Compras em preparação</button>
+      </article>
+      <article class="pricing-card" data-plan-card="agencia" aria-labelledby="plano-agencia">
+        <p class="tag">Para maior volume</p>
+        <h2 id="plano-agencia" data-plan-name="agencia">Agência</h2>
+        <p class="description">Para trabalhar com vários projetos.</p>
+        <p class="amount"><span>R$</span> <span id="plan-agencia-price">Carregando…</span> <small id="plan-agencia-billing">compra única</small></p>
+        <p class="credits"><strong id="plan-agencia-credits">—</strong> créditos · validade de <span id="plan-agencia-validity">—</span> dias</p>
+        <ul><li>Recursos do Profissional</li><li>Maior quantidade de créditos</li><li>Prévia e edição básica</li><li>Download de páginas HTML</li></ul>
+        <button class="button button-primary package-buy" type="button" data-plan-id="agencia" disabled>Compras em preparação</button>
+      </article>
+    </section>
+    <section class="container pricing-details">
+      <h2>Como funciona o pagamento?</h2>
+      <p>Ao escolher um pacote, você será direcionado ao checkout seguro do Mercado Pago. O QR Code Pix e as opções de cartão são apresentados nessa página; o Thiago IA não recebe nem armazena os dados do cartão.</p>
+      <p>Os créditos são associados à sua conta Thiago IA somente depois que o Mercado Pago confirma o pagamento. Cada crédito permite uma geração e expira 30 dias após a confirmação. Domínio e hospedagem não estão incluídos.</p>
+      <a class="button button-primary" href="/#criador">Conhecer o gerador ↗</a>
+    </section>
+  </main>
+  <footer class="site-footer container"><span>✦ Thiago IA</span><span>Compras processadas pelo Mercado Pago.</span></footer>
+  <script src="/js/plans.js"></script>
+</body>
+</html>

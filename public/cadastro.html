@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09090f">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/account.css">
+  <title>Criar conta — Thiago IA</title>
+</head>
+<body>
+  <header class="site-header">
+    <nav class="nav container" aria-label="Navegação principal">
+      <a class="brand" href="/" aria-label="Thiago IA, página inicial"><span class="brand-mark" aria-hidden="true">✦</span><span>Thiago<span class="brand-accent">IA</span></span></a>
+      <div class="nav-links"><a href="/">Início</a><a href="/planos/">Pacotes</a></div>
+    </nav>
+  </header>
+  <main class="account-shell">
+    <section class="account-card" aria-labelledby="account-title">
+      <p class="kicker">COMECE POR AQUI</p>
+      <h1 id="account-title">Crie sua conta.</h1>
+      <p class="account-description">Seus créditos e compras ficam vinculados à sua conta Thiago IA.</p>
+      <form id="account-form" data-mode="register">
+        <label for="account-name">Nome</label>
+        <input id="account-name" name="name" autocomplete="name" minlength="2" maxlength="100" required>
+        <label for="account-email">E-mail</label>
+        <input id="account-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+        <label for="account-password">Senha (mínimo 12 caracteres)</label>
+        <input id="account-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required>
+        <div class="cf-turnstile" data-sitekey="0x4AAAAAAFp5IeD0PVhd6AOv" data-action="register" data-theme="dark"></div>
+        <button id="account-submit" class="button button-primary" type="submit">Criar conta</button>
+      </form>
+      <p id="status" class="account-status" role="status" aria-live="polite"></p>
+      <p class="account-switch">Já tem conta? <a data-account-mode-link href="/conta.html">Entrar</a></p>
+    </section>
+  </main>
+  <script src="/js/turnstile.js"></script>
+  <script src="/js/account.js"></script>
+</body>
+</html>

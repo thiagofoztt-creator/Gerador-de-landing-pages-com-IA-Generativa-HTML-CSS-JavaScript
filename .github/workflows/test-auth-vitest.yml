@@ -1,0 +1,75 @@
+name: Testes Vitest - Autenticacao D1
+
+on:
+  push:
+    branches:
+      - desenvolvimento-sites-v2
+    paths:
+      - "worker/**"
+      - "services/**"
+      - "scripts/**"
+      - "server.js"
+      - "env.js"
+      - "iaService.js"
+      - "tests/**"
+      - "public/**"
+      - "migrations/**"
+      - "vitest.config.mjs"
+      - "wrangler.jsonc"
+      - "wrangler.local.jsonc"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/test-auth-vitest.yml"
+
+  pull_request:
+    branches:
+      - desenvolvimento-sites-v2
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testar-vitest:
+    name: Validar autenticacao no Workers
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar repositorio
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Instalar dependencias do lockfile
+        run: npm ci --ignore-scripts
+
+      - name: Verificar sintaxe JavaScript
+        run: npm run check
+
+      - name: Executar testes unitarios
+        run: npm run test:unit
+
+      - name: Executar integracao, autorizacao e medir cobertura
+        run: npm run test:coverage
+
+      - name: Validar relatorio LCOV para futura integracao com SonarQube
+        run: |
+          test -s coverage/lcov.info
+          grep -q '^SF:.*worker/' coverage/lcov.info
+          echo "Relatorio LCOV gerado e validado em coverage/lcov.info"
+
+      - name: Armazenar relatorio LCOV para auditoria
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cobertura-worker-lcov
+          path: coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Confirmar execucao
+        run: echo "Testes de autenticacao finalizados com sucesso."

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09090f">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/account.css">
+  <title>Minha Conta — Thiago IA</title>
+</head>
+<body>
+  <header class="site-header">
+    <nav class="nav container" aria-label="Navegação principal">
+      <a class="brand" href="/" aria-label="Thiago IA, página inicial"><span class="brand-mark" aria-hidden="true">✦</span><span>Thiago<span class="brand-accent">IA</span></span></a>
+      <div class="nav-links"><a href="/">Início</a><a href="/planos/">Pacotes</a></div>
+    </nav>
+  </header>
+  <main class="account-shell">
+    <section id="account-login" class="account-card" aria-labelledby="account-title">
+      <p class="kicker">SUA CONTA</p>
+      <h1 id="account-title">Entre para continuar.</h1>
+      <p class="account-description">Acesse sua conta para comprar pacotes e acompanhar seus créditos.</p>
+      <form id="account-form" data-mode="login">
+        <label for="account-email">E-mail</label>
+        <input id="account-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+        <label for="account-password">Senha</label>
+        <input id="account-password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+        <div class="cf-turnstile" data-sitekey="0x4AAAAAAFp5IeD0PVhd6AOv" data-action="login" data-theme="dark"></div>
+        <button id="account-submit" class="button button-primary" type="submit">Entrar</button>
+      </form>
+      <p id="status" class="account-status" role="status" aria-live="polite"></p>
+      <p class="account-switch">Ainda não tem conta? <a data-account-mode-link href="/cadastro.html">Criar conta</a></p>
+    </section>
+    <section id="account-dashboard" class="billing-dashboard" aria-labelledby="dashboard-title" hidden>
+      <header class="billing-dashboard-header">
+        <div>
+          <p class="kicker">SUA CONTA</p>
+          <h1 id="dashboard-title">Minha Conta</h1>
+          <p id="account-identity" class="account-description"></p>
+        </div>
+        <button id="account-logout" class="button button-secondary" type="button">Sair</button>
+      </header>
+      <p id="billing-status" class="account-status" role="status" aria-live="polite"></p>
+      <section class="credit-summary" aria-labelledby="credit-summary-title">
+        <h2 id="credit-summary-title">Saldo disponível</h2>
+        <p><strong id="credit-balance">—</strong> créditos</p>
+        <p>Os créditos expiram 30 dias após a aprovação da compra.</p>
+      </section>
+      <section class="billing-section" aria-labelledby="orders-title">
+        <h2 id="orders-title">Histórico de compras</h2>
+        <div class="billing-table-wrap">
+          <table>
+            <thead>
+              <tr><th>Pedido</th><th>Plano</th><th>Valor</th><th>Data</th><th>Status</th><th>Créditos</th></tr>
+            </thead>
+            <tbody id="order-history"></tbody>
+          </table>
+        </div>
+        <p id="empty-orders" class="account-description" hidden>Ainda não há compras nesta conta.</p>
+      </section>
+      <section class="billing-section" aria-labelledby="movements-title">
+        <h2 id="movements-title">Movimentação de créditos</h2>
+        <ul id="credit-movements" class="credit-movements"></ul>
+        <p id="empty-movements" class="account-description" hidden>Ainda não há movimentações de créditos.</p>
+      </section>
+      <a class="button button-primary" href="/planos/">Ver pacotes</a>
+    </section>
+  </main>
+  <script src="/js/turnstile.js"></script>
+  <script src="/js/account.js"></script>
+</body>
+</html>

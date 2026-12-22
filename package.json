@@ -3,17 +3,44 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
   "scripts": {
     "start": "node server.js",
-    "deploy": "wrangler deploy"
+    "dev": "wrangler dev --config wrangler.local.jsonc --local",
+    "db:local": "wrangler d1 migrations apply DB --config wrangler.local.jsonc --local",
+    "check": "node scripts/check-syntax.mjs",
+    "test": "npm run check && npm run test:unit && npm run test:integration",
+    "test:unit": "node scripts/test-unit.mjs",
+    "test:integration": "vitest run && vitest run --config vitest.dom.config.mjs",
+    "test:coverage": "node scripts/test-coverage.mjs",
+    "test:coverage:admin": "vitest run --config vitest.dom.config.mjs --coverage",
+    "test:e2e": "playwright test",
+    "cloudflare:login": "wrangler login",
+    "deploy:check": "wrangler deploy --config wrangler.jsonc --env=\"\" --dry-run --outdir .cache/deploy-preview",
+    "deploy": "node scripts/deploy.mjs"
   },
   "dependencies": {
+    "@google/genai": "^1.52.0",
+    "@noble/hashes": "2.5.0",
+    "archiver": "8.0.0",
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
     "express": "^5.1.0",
     "express-rate-limit": "^8.7.1"
   },
   "devDependencies": {
-    "wrangler": "^4.155.0"
+    "@cloudflare/vitest-plugin": "1.11.1",
+    "@playwright/test": "^1.66.0",
+    "@vitest/coverage-istanbul": "4.1.12",
+    "happy-dom": "^21.0.4",
+    "vitest": "4.1.12",
+    "wrangler": "4.172.1"
+  },
+  "overrides": {
+    "readdir-glob": {
+      "minimatch": "11.0.12"
+    }
   }
 }

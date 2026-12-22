@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09090f">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/account.css">
+  <title>Status do pagamento — Thiago IA</title>
+</head>
+<body>
+  <header class="site-header">
+    <nav class="nav container" aria-label="Navegação principal">
+      <a class="brand" href="/" aria-label="Thiago IA, página inicial"><span class="brand-mark" aria-hidden="true">✦</span><span>Thiago<span class="brand-accent">IA</span></span></a>
+      <div class="nav-links"><a href="/planos/">Pacotes</a><a href="/">Início</a></div>
+    </nav>
+  </header>
+  <main class="account-shell">
+    <section class="account-card" aria-labelledby="payment-title">
+      <p class="kicker">MERCADO PAGO</p>
+      <h1 id="payment-title">Conferindo seu pagamento.</h1>
+      <p id="payment-status" class="account-description" role="status" aria-live="polite">A confirmação é feita pelo Mercado Pago. Aguarde enquanto consultamos o pedido.</p>
+      <p id="payment-credits" class="account-status"></p>
+      <a class="button button-primary" href="/#criador">Ir para o gerador</a>
+      <p class="account-switch"><a href="/planos/">Voltar aos pacotes</a></p>
+    </section>
+  </main>
+  <script src="/js/payment-status.js"></script>
+</body>
+</html>

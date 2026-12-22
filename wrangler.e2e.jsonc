@@ -1,0 +1,46 @@
+{
+  "name": "thiagoia-disposable-e2e",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-10-28",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/gerar", "/api/*"]
+  },
+  "vars": {
+    "ENABLE_GENERATION": "false",
+    "ENABLE_CHECKOUT": "false",
+    "ENABLE_BILLING_RECONCILIATION": "false",
+    "TURNSTILE_TEST_MODE": "true",
+    "ENABLE_AUTH_REGISTRATION": "true",
+    "ENABLE_PROJECTS_D1": "true"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "thiagoia-disposable-e2e",
+      "database_id": "00000000-0000-4000-8000-000000000003",
+      "migrations_dir": "./migrations/local"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "LIMITE_GERACAO",
+      "namespace_id": "2012",
+      "simple": { "limit": 20, "period": 60 }
+    },
+    {
+      "name": "AUTH_RATE_LIMIT",
+      "namespace_id": "2013",
+      "simple": { "limit": 1000, "period": 60 }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "COTA_DIARIA", "class_name": "CotaDiaria" }
+    ]
+  },
+  "exports": {
+    "CotaDiaria": { "type": "durable-object", "storage": "sqlite" }
+  }
+}
